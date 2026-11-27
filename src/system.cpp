@@ -94,7 +94,7 @@ static Task heapTask("Heap monitoring", [](void*) {
   unsigned int maxFreeBlockHeap = memory.heap.largest_free_block;
 
   /*if (freeHeap < 2048 || maxFreeBlockHeap < 2048) {
-    if (!vars.states.upgrading) {
+    if (!upgrading) {
       esp_system_abort("OTGateway: low internal heap");
     }
   }*/

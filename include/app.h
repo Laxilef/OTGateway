@@ -5,6 +5,7 @@
 #include <MycilaHADiscovery.h>
 #include <MycilaTaskManager.h>
 #include <esp_log.h>
+#include <atomic>
 #include <functional>
 #include <initializer_list>
 #include <memory>
@@ -71,6 +72,7 @@ SettingResult fromJson(const JsonVariantConst src, Variables& dst);
 bool applyAction(std::string_view action, bool value);
 
 // Application state and task managers
+inline std::atomic<bool> upgrading{false};
 extern Variables vars;
 extern TaskManager coreTaskManager;
 extern TaskManager systemTaskManager;
@@ -107,7 +109,7 @@ extern AsyncWebServer* webServer;
 void initPortal();
 extern Task mqttConfigureTask;
 // Protect MQTT client and task pointers while checking and using them.
-extern std::mutex mqttMutex;
+inline std::mutex mqttMutex;
 extern Task* mqttPublishSettingsTask;
 extern Task* mqttPublishStateTask;
 extern Task* mqttPublishSensorsTask;

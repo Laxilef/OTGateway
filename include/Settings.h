@@ -1,7 +1,6 @@
 #pragma once
 
 #include <esp_log.h>
-#include <atomic>
 
 #include "macros.h"
 #include "types.h"
@@ -401,8 +400,4 @@ struct Variables {
     bool resetFault = false;
     bool resetDiagnostic = false;
   } actions;
-
-  struct {
-    std::atomic<bool> upgrading{false};
-  } states;
 };

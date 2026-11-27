@@ -770,7 +770,7 @@ static void updateConnectionStatus() {
 }
 
 static bool canRunSensors() {
-  return !vars.states.upgrading && !restartTask.scheduled() && !restartTask.active();
+  return !upgrading && !restartTask.scheduled() && !restartTask.active();
 }
 
 static Task readDallasSensorsTask("Read Dallas sensors", [](void*) {
