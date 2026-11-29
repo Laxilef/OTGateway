@@ -86,5 +86,5 @@ static Task ledStatusTask("LED status", [](void*) {
 });
 
 void initLeds() {
-  appTaskManager.addTask(ledStatusTask.setInterval(100));
+  systemTaskManager.addTask(ledStatusTask.setInterval(100));
 }
