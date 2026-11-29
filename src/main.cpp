@@ -50,6 +50,7 @@ extern "C" void app_main() {
   Sensors::setMaxSensors(SENSORS_AMOUNT);
   Sensors::settings = sensorsSettings;
   Sensors::results = sensorsResults;
+  TaskManager::configureWDT(60, true);
   LittleFS.begin();
 
   if (!initLogging()) {
