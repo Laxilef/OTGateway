@@ -1303,7 +1303,7 @@ SettingResult fromJson(JsonVariantConst src, MqttSettings& dst) {
   if (src[S_INTERVAL].is<unsigned short>()) {
     const auto value = src[S_INTERVAL].as<unsigned short>();
 
-    if (value >= 3 && value <= 60) {
+    if (value >= 15 && value <= 3600) {
       result.accepted = true;
       if (value != dst.interval) {
         dst.interval = value;
@@ -3566,8 +3566,8 @@ JsonVariant toJson(const Variables& src, JsonVariant dst) {
   mDhw[S_TARGET_TEMP] = roundf((src.master.dhw.targetTemp == 0 ? 0 : convertTemp(src.master.dhw.targetTemp, UnitSystem::METRIC, settings.system.unitSystem)), 2);
   mDhw[S_CURRENT_TEMP] = roundf(convertTemp(src.master.dhw.currentTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
   mDhw[S_RETURN_TEMP] = roundf(convertTemp(src.master.dhw.returnTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  mDhw[S_MIN_TEMP] = convertTemp(settings.dhw.minTemp, UnitSystem::METRIC, settings.system.unitSystem);
-  mDhw[S_MAX_TEMP] = convertTemp(settings.dhw.maxTemp, UnitSystem::METRIC, settings.system.unitSystem);
+  mDhw[S_MIN_TEMP] = convertTemp(src.master.dhw.minTemp, UnitSystem::METRIC, settings.system.unitSystem);
+  mDhw[S_MAX_TEMP] = convertTemp(src.master.dhw.maxTemp, UnitSystem::METRIC, settings.system.unitSystem);
 
   master[S_NETWORK][S_CONNECTED] = isNetworkConnected();
   master[S_NETWORK][S_RSSI] = src.network.rssi;

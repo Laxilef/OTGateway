@@ -1,6 +1,8 @@
 #define LOG_LOCAL_LEVEL ESP_LOG_VERBOSE
 
 #include <app.h>
+#include "StructSnapshot.h"
+#include "StructTimestampMap.h"
 
 #include <MycilaMQTT.h>
 #include <algorithm>
@@ -15,6 +17,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 
 static std::unique_ptr<MQTT> mqttClient;
 
@@ -23,6 +27,12 @@ static std::string mqttPrefix;  // NOLINT(runtime/string)
 static std::atomic<unsigned long> mqttConnectedAt{0};
 static unsigned long mqttPublishedSensorAt[SENSORS_AMOUNT] = {};
 
+// Only Core accesses snapshots and the sorted publication timestamps.
+static StructSnapshot<Settings> settingsSnapshot(settings);
+static StructSnapshot<Variables> varsSnapshot(vars);
+static StructTimestampMap<96> mqttPublishTimes;
+
+static std::atomic<bool> mqttRefreshRequested{false};
 static std::atomic<bool> mqttHaRefreshRequested{false};
 // Discovery and its synchronous publisher run only on Core.
 static std::bitset<HA_ENTITY_COUNT> mqttHaPendingEntities;
@@ -127,183 +137,904 @@ static bool publishValue(const std::string& topic, float value, uint8_t decimals
   return publishValue(topic, payload);
 }
 
-static void publishHeatingSettings() {
-  publishValue(mqttTopic("settings/heating/enabled"), settings.heating.enabled);
-  publishValue(mqttTopic("settings/heating/turbo"), settings.heating.turbo);
-  publishValue(mqttTopic("settings/heating/target"), convertTemp(settings.heating.target, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("settings/heating/hysteresis/enabled"), settings.heating.hysteresis.enabled);
-  publishValue(mqttTopic("settings/heating/hysteresis/value"), settings.heating.hysteresis.value, 3);
-  publishValue(mqttTopic("settings/heating/turbo_factor"), settings.heating.turboFactor, 3);
-  publishValue(mqttTopic("settings/heating/min_temp"), convertTemp(settings.heating.minTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("settings/heating/max_temp"), convertTemp(settings.heating.maxTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("settings/heating/max_modulation"), std::to_string(settings.heating.maxModulation));
-  publishValue(mqttTopic("settings/heating/indoor_temp_avg_type"), std::to_string(static_cast<uint8_t>(settings.heating.indoorTempAvgType)));
-  publishValue(mqttTopic("settings/heating/outdoor_temp_avg_type"), std::to_string(static_cast<uint8_t>(settings.heating.outdoorTempAvgType)));
-  publishValue(
-    mqttTopic("settings/heating/overheat_protection/high_temp"),
-    settings.heating.overheatProtection.highTemp == 0
-      ? 0
-      : convertTemp(settings.heating.overheatProtection.highTemp, UnitSystem::METRIC, settings.system.unitSystem),
-    2
-  );
-  publishValue(
-    mqttTopic("settings/heating/overheat_protection/low_temp"),
-    settings.heating.overheatProtection.lowTemp == 0
-      ? 0
-      : convertTemp(settings.heating.overheatProtection.lowTemp, UnitSystem::METRIC, settings.system.unitSystem),
-    2
-  );
-  publishValue(mqttTopic("settings/heating/freeze_protection/high_temp"), convertTemp(settings.heating.freezeProtection.highTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("settings/heating/freeze_protection/low_temp"), convertTemp(settings.heating.freezeProtection.lowTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
+static void collectMqttChanges() {
+  if (mqttRefreshRequested.exchange(false)) {
+    mqttPublishTimes.resetAll();
+  }
+
+  if (!settingsSnapshot.equals(&settings.system.unitSystem)) {
+    mqttPublishTimes.reset({
+      &settings.heating.target, &settings.heating.minTemp, &settings.heating.maxTemp,
+      &settings.heating.overheatProtection.highTemp, &settings.heating.overheatProtection.lowTemp,
+      &settings.heating.freezeProtection.highTemp, &settings.heating.freezeProtection.lowTemp,
+      &settings.dhw.target, &settings.dhw.minTemp, &settings.dhw.maxTemp,
+      &settings.dhw.overheatProtection.highTemp, &settings.dhw.overheatProtection.lowTemp,
+      &settings.pid.minTemp, &settings.pid.maxTemp, &settings.emergency.target
+    });
+
+    mqttPublishTimes.reset({
+      &vars.slave.heating.minTemp, &vars.slave.heating.maxTemp,
+      &vars.slave.dhw.minTemp, &vars.slave.dhw.maxTemp,
+      &vars.master.heating.setpointTemp, &vars.master.heating.targetTemp,
+      &vars.master.heating.currentTemp, &vars.master.heating.returnTemp,
+      &vars.master.heating.indoorTemp, &vars.master.heating.outdoorTemp,
+      &vars.master.heating.minTemp, &vars.master.heating.maxTemp,
+      &vars.master.dhw.targetTemp, &vars.master.dhw.currentTemp, &vars.master.dhw.returnTemp,
+      &vars.master.dhw.minTemp, &vars.master.dhw.maxTemp
+    });
+    settingsSnapshot.set(&settings.system.unitSystem);
+  }
+
+  if (!settingsSnapshot.equals(&settings.equitherm.enabled)) {
+    mqttPublishTimes.reset({&settings.pid.minTemp, &settings.pid.maxTemp});
+  }
 }
 
-static void publishDhwSettings() {
-  publishValue(mqttTopic("settings/dhw/enabled"), settings.dhw.enabled);
-  publishValue(mqttTopic("settings/dhw/target"), convertTemp(settings.dhw.target, UnitSystem::METRIC, settings.system.unitSystem), 1);
-  publishValue(mqttTopic("settings/dhw/min_temp"), convertTemp(settings.dhw.minTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("settings/dhw/max_temp"), convertTemp(settings.dhw.maxTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("settings/dhw/max_modulation"), std::to_string(settings.dhw.maxModulation));
-  publishValue(
-    mqttTopic("settings/dhw/overheat_protection/high_temp"),
-    settings.dhw.overheatProtection.highTemp == 0
-      ? 0
-      : convertTemp(settings.dhw.overheatProtection.highTemp, UnitSystem::METRIC, settings.system.unitSystem),
-    2
-  );
-  publishValue(
-    mqttTopic("settings/dhw/overheat_protection/low_temp"),
-    settings.dhw.overheatProtection.lowTemp == 0
-      ? 0
-      : convertTemp(settings.dhw.overheatProtection.lowTemp, UnitSystem::METRIC, settings.system.unitSystem),
-    2
-  );
+template <typename Structure, typename Field, typename Publish>
+static bool publishField(
+  StructSnapshot<Structure>& snapshot, const Field* field,
+  unsigned long intervalMs, Publish publish
+) {
+  const unsigned long now = millis();
+  unsigned long& lastPublishAt = mqttPublishTimes.get(field);
+  if (lastPublishAt != 0 && now - lastPublishAt < intervalMs && snapshot.equals(field)) {
+    return false;
+  }
+
+  const Field value = *field;
+  if (publish(value)) {
+    lastPublishAt = now;
+    snapshot.set(field, &value);
+  }
+
+  // A failed send still consumes this pass; unchanged state allows a retry.
+  return true;
 }
 
-static void publishPidSettings() {
-  publishValue(mqttTopic("settings/pid/enabled"), settings.pid.enabled);
-  publishValue(mqttTopic("settings/pid/p_factor"), settings.pid.p_factor, 3);
-  publishValue(mqttTopic("settings/pid/i_factor"), settings.pid.i_factor, 4);
-  publishValue(mqttTopic("settings/pid/d_factor"), settings.pid.d_factor, 1);
-  publishValue(mqttTopic("settings/pid/dt"), std::to_string(settings.pid.dt));
-  publishValue(
-    mqttTopic("settings/pid/min_temp"),
-    settings.equitherm.enabled
-      ? settings.pid.minTemp
-      : convertTemp(settings.pid.minTemp, UnitSystem::METRIC, settings.system.unitSystem),
-    2
-  );
-  publishValue(
-    mqttTopic("settings/pid/max_temp"),
-    settings.equitherm.enabled
-      ? settings.pid.maxTemp
-      : convertTemp(settings.pid.maxTemp, UnitSystem::METRIC, settings.system.unitSystem),
-    2
-  );
-  publishValue(mqttTopic("settings/pid/deadband/enabled"), settings.pid.deadband.enabled);
-  publishValue(mqttTopic("settings/pid/deadband/p_multiplier"), settings.pid.deadband.p_multiplier, 3);
-  publishValue(mqttTopic("settings/pid/deadband/i_multiplier"), settings.pid.deadband.i_multiplier, 3);
-  publishValue(mqttTopic("settings/pid/deadband/d_multiplier"), settings.pid.deadband.d_multiplier, 3);
-  publishValue(mqttTopic("settings/pid/deadband/threshold_high"), settings.pid.deadband.thresholdHigh);
-  publishValue(mqttTopic("settings/pid/deadband/threshold_low"), settings.pid.deadband.thresholdLow);
+template <typename Structure, typename Field>
+static bool publishField(
+  StructSnapshot<Structure>& snapshot, const Field* field,
+  unsigned long intervalMs, const char* topicSuffix
+) {
+  return publishField(snapshot, field, intervalMs, [topicSuffix](const Field& value) {
+    const auto topic = mqttTopic(topicSuffix);
+    if constexpr (std::is_enum_v<Field>) {
+      return publishValue(topic, std::to_string(static_cast<std::underlying_type_t<Field>>(value)));
+
+    } else if constexpr (std::is_integral_v<Field> && !std::is_same_v<Field, bool>) {
+      return publishValue(topic, std::to_string(value));
+
+    } else {
+      return publishValue(topic, value);
+    }
+  });
 }
 
-static void publishEquithermSettings() {
-  publishValue(mqttTopic("settings/equitherm/enabled"), settings.equitherm.enabled);
-  publishValue(mqttTopic("settings/equitherm/slope"), settings.equitherm.slope, 3);
-  publishValue(mqttTopic("settings/equitherm/exponent"), settings.equitherm.exponent, 3);
-  publishValue(mqttTopic("settings/equitherm/shift"), settings.equitherm.shift, 2);
-  publishValue(mqttTopic("settings/equitherm/target_diff_factor"), settings.equitherm.targetDiffFactor, 3);
-}
+static bool publishHeatingSettings(unsigned long intervalMs) {
+  bool published = publishField(settingsSnapshot, &settings.heating.enabled, intervalMs, "settings/heating/enabled");
+  if (published) {
+    return true;
+  }
 
-static void publishSettings() {
-  publishValue(mqttTopic("settings/emergency/target"), convertTemp(settings.emergency.target, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishHeatingSettings();
-  publishDhwSettings();
-  publishPidSettings();
-  publishEquithermSettings();
-}
+  published = publishField(settingsSnapshot, &settings.heating.turbo, intervalMs, "settings/heating/turbo");
+  if (published) {
+    return true;
+  }
 
-static void publishSlaveState() {
-  publishValue(mqttTopic("state/slave/member_id"), std::to_string(vars.slave.memberId));
-  publishValue(mqttTopic("state/slave/flags"), std::to_string(vars.slave.flags));
-  publishValue(mqttTopic("state/slave/type"), std::to_string(vars.slave.type));
-  publishValue(mqttTopic("state/slave/app_version"), std::to_string(vars.slave.appVersion));
-  publishValue(mqttTopic("state/slave/protocol_version"), vars.slave.protocolVersion);
-  publishValue(mqttTopic("state/slave/connected"), vars.slave.connected);
-  publishValue(mqttTopic("state/slave/flame"), vars.slave.flame);
-  publishValue(mqttTopic("state/slave/cooling/active"), vars.slave.cooling.active);
-  publishValue(mqttTopic("state/slave/cooling/setpoint"), std::to_string(vars.slave.cooling.setpoint));
-  publishValue(mqttTopic("state/slave/modulation/min"), std::to_string(vars.slave.modulation.min));
-  publishValue(mqttTopic("state/slave/modulation/max"), std::to_string(vars.slave.modulation.max));
-  publishValue(mqttTopic("state/slave/power/min"), vars.slave.power.min, 2);
-  publishValue(mqttTopic("state/slave/power/max"), vars.slave.power.max, 2);
-  publishValue(mqttTopic("state/slave/heating/active"), vars.slave.heating.active);
-  publishValue(mqttTopic("state/slave/heating/min_temp"), convertTemp(vars.slave.heating.minTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/slave/heating/max_temp"), convertTemp(vars.slave.heating.maxTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/slave/dhw/active"), vars.slave.dhw.active);
-  publishValue(mqttTopic("state/slave/dhw/min_temp"), convertTemp(vars.slave.dhw.minTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/slave/dhw/max_temp"), convertTemp(vars.slave.dhw.maxTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/slave/fault/active"), vars.slave.fault.active);
-  publishValue(mqttTopic("state/slave/fault/code"), std::to_string(vars.slave.fault.code));
-  publishValue(mqttTopic("state/slave/fault/available"), vars.slave.connected && vars.slave.fault.active);
-  publishValue(mqttTopic("state/slave/diag/active"), vars.slave.diag.active);
-  publishValue(mqttTopic("state/slave/diag/code"), std::to_string(vars.slave.diag.code));
-  publishValue(mqttTopic("state/slave/diag/available"), (vars.slave.connected && vars.slave.fault.active) || vars.slave.diag.active);
-}
-
-static void publishMasterState() {
-  publishValue(mqttTopic("state/master/heating/enabled"), vars.master.heating.enabled);
-  publishValue(mqttTopic("state/master/heating/blocking"), vars.master.heating.blocking);
-  publishValue(mqttTopic("state/master/heating/smart_control"), vars.master.heating.smartControl);
-  publishValue(mqttTopic("state/master/heating/overheat"), vars.master.heating.overheat);
-  publishValue(mqttTopic("state/master/heating/freezing"), vars.master.heating.freezing);
-  publishValue(
-    mqttTopic("state/master/heating/setpoint_temp"),
-    vars.master.heating.setpointTemp == 0
-      ? 0
-      : convertTemp(vars.master.heating.setpointTemp, UnitSystem::METRIC, settings.system.unitSystem),
-    2
+  published = publishField(
+    settingsSnapshot, &settings.heating.target, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/heating/target"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
   );
-  publishValue(
-    mqttTopic("state/master/heating/target_temp"),
-    vars.master.heating.targetTemp == 0
-      ? 0
-      : convertTemp(vars.master.heating.targetTemp, UnitSystem::METRIC, settings.system.unitSystem),
-    2
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.heating.hysteresis.enabled, intervalMs, "settings/heating/hysteresis/enabled");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.heating.hysteresis.value, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/heating/hysteresis/value"),
+        value,
+        3
+      );
+    }
   );
-  publishValue(mqttTopic("state/master/heating/current_temp"), convertTemp(vars.master.heating.currentTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/master/heating/return_temp"), convertTemp(vars.master.heating.returnTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/master/heating/indoor_temp"), convertTemp(vars.master.heating.indoorTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/master/heating/outdoor_temp"), convertTemp(vars.master.heating.outdoorTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/master/heating/min_temp"), convertTemp(vars.master.heating.minTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/master/heating/max_temp"), convertTemp(vars.master.heating.maxTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/master/dhw/enabled"), vars.master.dhw.enabled);
-  publishValue(mqttTopic("state/master/dhw/overheat"), vars.master.dhw.overheat);
-  publishValue(
-    mqttTopic("state/master/dhw/target_temp"),
-    vars.master.dhw.targetTemp == 0
-      ? 0
-      : convertTemp(vars.master.dhw.targetTemp, UnitSystem::METRIC, settings.system.unitSystem),
-    2
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.heating.turboFactor, intervalMs, [](float value) {
+      return publishValue(mqttTopic("settings/heating/turbo_factor"), value, 3);
+    }
   );
-  publishValue(mqttTopic("state/master/dhw/current_temp"), convertTemp(vars.master.dhw.currentTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/master/dhw/return_temp"), convertTemp(vars.master.dhw.returnTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/master/dhw/min_temp"), convertTemp(settings.dhw.minTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/master/dhw/max_temp"), convertTemp(settings.dhw.maxTemp, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  publishValue(mqttTopic("state/master/network/connected"), isNetworkConnected());
-  publishValue(mqttTopic("state/master/network/rssi"), std::to_string(vars.network.rssi));
-  publishValue(mqttTopic("state/master/network/connection_type"), getNetworkConnectionType());
-  publishValue(mqttTopic("state/master/emergency/state"), vars.emergency.state);
-  publishValue(mqttTopic("state/master/ext_pump/state"), vars.externalPump.state);
-  publishValue(mqttTopic("state/master/cascade_control/input"), vars.cascadeControl.input);
-  publishValue(mqttTopic("state/master/cascade_control/output"), vars.cascadeControl.output);
-  publishValue(mqttTopic("state/master/uptime"), std::to_string(millis() / 1000u));
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.heating.minTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/heating/min_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.heating.maxTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/heating/max_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.heating.maxModulation, intervalMs, "settings/heating/max_modulation");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.heating.indoorTempAvgType, intervalMs, "settings/heating/indoor_temp_avg_type");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.heating.outdoorTempAvgType, intervalMs, "settings/heating/outdoor_temp_avg_type");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.heating.overheatProtection.highTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/heating/overheat_protection/high_temp"),
+        value == 0
+          ? 0
+          : convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.heating.overheatProtection.lowTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/heating/overheat_protection/low_temp"),
+        value == 0
+          ? 0
+          : convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.heating.freezeProtection.highTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/heating/freeze_protection/high_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.heating.freezeProtection.lowTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/heating/freeze_protection/low_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+  return false;
 }
 
-static void publishState() {
-  publishValue(mqttTopic("status"), "online");
-  publishSlaveState();
-  publishMasterState();
+static bool publishDhwSettings(unsigned long intervalMs) {
+  bool published = publishField(settingsSnapshot, &settings.dhw.enabled, intervalMs, "settings/dhw/enabled");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.dhw.target, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/dhw/target"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        1
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.dhw.minTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/dhw/min_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.dhw.maxTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/dhw/max_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.dhw.maxModulation, intervalMs, "settings/dhw/max_modulation");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.dhw.overheatProtection.highTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/dhw/overheat_protection/high_temp"),
+        value == 0
+          ? 0
+          : convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.dhw.overheatProtection.lowTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/dhw/overheat_protection/low_temp"),
+        value == 0
+          ? 0
+          : convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+  return false;
+}
+
+static bool publishPidSettings(unsigned long intervalMs) {
+  bool published = publishField(settingsSnapshot, &settings.pid.enabled, intervalMs, "settings/pid/enabled");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.pid.p_factor, intervalMs, [](float value) {
+      return publishValue(mqttTopic("settings/pid/p_factor"), value, 3);
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.pid.i_factor, intervalMs, [](float value) {
+      return publishValue(mqttTopic("settings/pid/i_factor"), value, 4);
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.pid.d_factor, intervalMs, [](float value) {
+      return publishValue(mqttTopic("settings/pid/d_factor"), value, 1);
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.pid.dt, intervalMs, "settings/pid/dt");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.pid.minTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/pid/min_temp"),
+        settings.equitherm.enabled
+          ? value
+          : convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.pid.maxTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/pid/max_temp"),
+        settings.equitherm.enabled
+          ? value
+          : convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.pid.deadband.enabled, intervalMs, "settings/pid/deadband/enabled");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.pid.deadband.p_multiplier, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/pid/deadband/p_multiplier"),
+        value,
+        3
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.pid.deadband.i_multiplier, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/pid/deadband/i_multiplier"),
+        value,
+        3
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.pid.deadband.d_multiplier, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/pid/deadband/d_multiplier"),
+        value,
+        3
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.pid.deadband.thresholdHigh, intervalMs, "settings/pid/deadband/threshold_high");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.pid.deadband.thresholdLow, intervalMs, "settings/pid/deadband/threshold_low");
+  if (published) {
+    return true;
+  }
+  return false;
+}
+
+static bool publishEquithermSettings(unsigned long intervalMs) {
+  bool published = publishField(settingsSnapshot, &settings.equitherm.enabled, intervalMs, "settings/equitherm/enabled");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.equitherm.slope, intervalMs, [](float value) {
+      return publishValue(mqttTopic("settings/equitherm/slope"), value, 3);
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.equitherm.exponent, intervalMs, [](float value) {
+      return publishValue(mqttTopic("settings/equitherm/exponent"), value, 3);
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.equitherm.shift, intervalMs, "settings/equitherm/shift");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    settingsSnapshot, &settings.equitherm.targetDiffFactor, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("settings/equitherm/target_diff_factor"),
+        value,
+        3
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+  return false;
+}
+
+static bool publishEmergencySettings(unsigned long intervalMs) {
+  bool published = publishField(settingsSnapshot, &settings.emergency.target, intervalMs, [](float value) {
+    return publishValue(
+      mqttTopic("settings/emergency/target"),
+      convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+      2
+    );
+  });
+
+  return published;
+}
+
+static bool publishSlaveState(unsigned long intervalMs) {
+  bool published = publishField(varsSnapshot, &vars.slave.memberId, intervalMs, "state/slave/member_id");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.flags, intervalMs, "state/slave/flags");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.type, intervalMs, "state/slave/type");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.appVersion, intervalMs, "state/slave/app_version");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.protocolVersion, intervalMs, "state/slave/protocol_version");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.connected, intervalMs, "state/slave/connected");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.flame, intervalMs, "state/slave/flame");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.cooling.active, intervalMs, "state/slave/cooling/active");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.cooling.setpoint, intervalMs, "state/slave/cooling/setpoint");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.modulation.min, intervalMs, "state/slave/modulation/min");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.modulation.max, intervalMs, "state/slave/modulation/max");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.power.min, intervalMs, "state/slave/power/min");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.power.max, intervalMs, "state/slave/power/max");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.heating.active, intervalMs, "state/slave/heating/active");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.slave.heating.minTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/slave/heating/min_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.slave.heating.maxTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/slave/heating/max_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.dhw.active, intervalMs, "state/slave/dhw/active");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.slave.dhw.minTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/slave/dhw/min_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.slave.dhw.maxTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/slave/dhw/max_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.fault.active, intervalMs, "state/slave/fault/active");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.fault.code, intervalMs, "state/slave/fault/code");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.diag.active, intervalMs, "state/slave/diag/active");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.slave.diag.code, intervalMs, "state/slave/diag/code");
+  if (published) {
+    return true;
+  }
+  return false;
+}
+
+static bool publishMasterState(unsigned long intervalMs) {
+  const unsigned long now = millis();
+
+  {
+    static unsigned long lastPublishAt = 0;
+    if (now - lastPublishAt >= intervalMs) {
+      publishValue(mqttTopic("state/master/uptime"), std::to_string(now / 1000u));
+      lastPublishAt = now; // force
+      return true;
+    }
+  }
+
+  bool published = publishField(varsSnapshot, &vars.master.heating.enabled, intervalMs, "state/master/heating/enabled");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.master.heating.blocking, intervalMs, "state/master/heating/blocking");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.master.heating.smartControl, intervalMs, "state/master/heating/smart_control");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.master.heating.overheat, intervalMs, "state/master/heating/overheat");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.master.heating.freezing, intervalMs, "state/master/heating/freezing");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.heating.setpointTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/heating/setpoint_temp"),
+        value == 0
+          ? 0
+          : convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.heating.targetTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/heating/target_temp"),
+        value == 0
+          ? 0
+          : convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.heating.currentTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/heating/current_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.heating.returnTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/heating/return_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.heating.indoorTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/heating/indoor_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.heating.outdoorTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/heating/outdoor_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.heating.minTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/heating/min_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.heating.maxTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/heating/max_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.master.dhw.enabled, intervalMs, "state/master/dhw/enabled");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.master.dhw.overheat, intervalMs, "state/master/dhw/overheat");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.dhw.targetTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/dhw/target_temp"),
+        value == 0
+          ? 0
+          : convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.dhw.currentTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/dhw/current_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.dhw.returnTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/dhw/return_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.dhw.minTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/dhw/min_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(
+    varsSnapshot, &vars.master.dhw.maxTemp, intervalMs, [](float value) {
+      return publishValue(
+        mqttTopic("state/master/dhw/max_temp"),
+        convertTemp(value, UnitSystem::METRIC, settings.system.unitSystem),
+        2
+      );
+    }
+  );
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.network.rssi, intervalMs, "state/master/network/rssi");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.emergency.state, intervalMs, "state/master/emergency/state");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.externalPump.state, intervalMs, "state/master/ext_pump/state");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.cascadeControl.input, intervalMs, "state/master/cascade_control/input");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.cascadeControl.output, intervalMs, "state/master/cascade_control/output");
+  if (published) {
+    return true;
+  }
+  return false;
+}
+
+static void publishState(unsigned long intervalMs) {
+  const unsigned long now = millis();
+
+  {
+    static unsigned long lastPublishAt = 0;
+    if (now - lastPublishAt >= 5000UL) {
+      publishValue(mqttTopic("status"), "online");
+      lastPublishAt = now; // force
+      return;
+    }
+  }
+
+  publishSlaveState(intervalMs);
+  publishMasterState(intervalMs);
 }
 
 static bool isCommandValid(const std::string& topic, std::string_view payload) {
@@ -663,6 +1394,7 @@ static void connect() {
 
     mqttClient->onConnect([] {
       mqttConnectedAt.store(millis());
+      mqttRefreshRequested.store(true);
       mqttHaRefreshRequested.store(true);
       {
         std::lock_guard<std::mutex> lock(mqttSensorsMutex);
@@ -728,13 +1460,33 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
     return;
   }
 
-  // Publish complete settings while MQTT is enabled.
   if (!mqttPublishSettingsTask) {
     auto* task = new Task("Publish MQTT settings", [](void*) {
-      publishSettings();
+      const unsigned long intervalMs = settings.mqtt.interval * 1000UL;
+      collectMqttChanges();
+
+      if (publishEmergencySettings(intervalMs)) {
+        return;
+      }
+
+      if (publishHeatingSettings(intervalMs)) {
+        return;
+      }
+
+      if (publishDhwSettings(intervalMs)) {
+        return;
+      }
+
+      if (publishEquithermSettings(intervalMs)) {
+        return;
+      }
+
+      if (publishPidSettings(intervalMs)) {
+        return;
+      }
     });
 
-    task->setEnabledWhen(isMqttReadyForPublish);
+    task->setInterval(50).setEnabledWhen(isMqttReadyForPublish);
     coreTaskManager.addTask(*task);
 
     std::lock_guard<std::mutex> lock(mqttMutex);
@@ -744,10 +1496,12 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
   // Publish the current application and slave state.
   if (!mqttPublishStateTask) {
     auto* task = new Task("Publish MQTT state", [](void*) {
-      publishState();
+      const unsigned long intervalMs = settings.mqtt.interval * 1000UL;
+      collectMqttChanges();
+      publishState(intervalMs);
     });
 
-    task->setEnabledWhen(isMqttReadyForPublish);
+    task->setInterval(50).setEnabledWhen(isMqttReadyForPublish);
     coreTaskManager.addTask(*task);
 
     std::lock_guard<std::mutex> lock(mqttMutex);
@@ -799,12 +1553,8 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
       }
 
       if (interval != settings.mqtt.interval) {
-        const uint32_t previousExpiration = std::max<uint32_t>(60u, 2u * interval);
         interval = settings.mqtt.interval;
-        const uint32_t expiration = std::max<uint32_t>(60u, 2u * interval);
-        if (previousExpiration != expiration) {
-          mqttHaPendingEntities.set();
-        }
+        mqttHaPendingEntities.set();
       }
 
       if (heatingMinTemp != vars.slave.heating.minTemp) {
@@ -1077,12 +1827,6 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
     std::lock_guard<std::mutex> lock(mqttMutex);
     mqttPublishSensorsTask = task;
   }
-
-  // Refresh settings every ten configured intervals to reduce repeated configuration traffic.
-  mqttPublishSettingsTask->setInterval(settings.mqtt.interval * 10000u);
-
-  // Publish state at the configured interval (seconds converted to milliseconds).
-  mqttPublishStateTask->setInterval(settings.mqtt.interval * 1000u);
 
   // Call end() to reset the connection
   stopMqtt(false);

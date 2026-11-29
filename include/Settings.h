@@ -116,7 +116,7 @@ struct MqttSettings {
   char user[33] = DEFAULT_MQTT_USER;
   char password[33] = DEFAULT_MQTT_PASSWORD;
   char prefix[33] = DEFAULT_MQTT_PREFIX;
-  unsigned short interval = 5;
+  unsigned short interval = 60;
   bool homeAssistantDiscovery = DEFAULT_HA_DISCOVERY_ENABLED;
   char homeAssistantDiscoveryPrefix[33] = DEFAULT_HA_DISCOVERY_PREFIX;
 };
@@ -285,6 +285,8 @@ struct Variables {
       float targetTemp = 0.0f;
       float currentTemp = 0.0f;
       float returnTemp = 0.0f;
+      uint8_t minTemp = 0;
+      uint8_t maxTemp = 0;
     } dhw;
 
     struct {

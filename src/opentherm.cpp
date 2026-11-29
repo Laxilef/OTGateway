@@ -342,6 +342,8 @@ static void updateMasterState() {
       settings.dhw.enabled &&
       !vars.master.dhw.overheat;
   vars.master.dhw.targetTemp = settings.dhw.target;
+  vars.master.dhw.minTemp = settings.dhw.minTemp;
+  vars.master.dhw.maxTemp = settings.dhw.maxTemp;
 
   // CH2 settings
   vars.master.ch2.enabled =

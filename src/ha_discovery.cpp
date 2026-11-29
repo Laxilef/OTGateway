@@ -1,13 +1,11 @@
 #include <app.h>
 
-#include <algorithm>
-
 std::unique_ptr<HA::Discovery> haDiscovery;
 
 bool publishHaEntity(HaEntity entityId, bool remove) {
   std::unique_ptr<HA::Component> entity;
   const UnitSystem unit = settings.system.unitSystem;
-  const uint32_t stateExpiration = std::max<uint32_t>(60u, 2u * settings.mqtt.interval);
+  const uint32_t stateExpiration = 2u * settings.mqtt.interval;
 
   switch (entityId) {
     case HA_ENTITY_HEATING_TURBO: {
@@ -498,7 +496,7 @@ bool publishHaEntity(HaEntity entityId, bool remove) {
       auto value = std::make_unique<HA::Value>("fault_code", "Fault code");
       if (!remove) {
         value->stateTopic = "~/state/slave/fault/code";
-        value->availabilityTopic = "~/state/slave/fault/available";
+        value->availabilityTopic = "~/state/slave/fault/active";
         value->category = HA::Category::DIAGNOSTIC;
         value->icon = "mdi:cog-box";
         value->valueTemplate = "{{ '%02d (0x%02X)' | format(value | int, value | int) }}";
@@ -515,7 +513,7 @@ bool publishHaEntity(HaEntity entityId, bool remove) {
       auto value = std::make_unique<HA::Value>("diagnostic_code", "Diagnostic code");
       if (!remove) {
         value->stateTopic = "~/state/slave/diag/code";
-        value->availabilityTopic = "~/state/slave/diag/available";
+        value->availabilityTopic = "~/state/slave/diag/active";
         value->category = HA::Category::DIAGNOSTIC;
         value->icon = "mdi:information-box";
         value->valueTemplate = "{{ '%02d (0x%02X)' | format(value | int, value | int) }}";
@@ -532,8 +530,8 @@ bool publishHaEntity(HaEntity entityId, bool remove) {
       auto gauge = std::make_unique<HA::Gauge>("rssi", "RSSI");
       if (!remove) {
         gauge->stateTopic = "~/state/master/network/rssi";
-        gauge->availabilityTopic = "~/state/master/network/connection_type";
-        gauge->availabilityTemplate = "{{ 'online' if value == 'wifi' else 'offline' }}";
+        gauge->availabilityTopic = gauge->stateTopic;
+        gauge->availabilityTemplate = "{{ 'online' if value | int(0) < 0 else 'offline' }}";
         gauge->category = HA::Category::DIAGNOSTIC;
         gauge->deviceClass = "signal_strength";
         gauge->icon = "mdi:signal";
