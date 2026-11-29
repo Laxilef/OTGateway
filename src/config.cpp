@@ -1446,8 +1446,8 @@ static bool normalizeHeatingOverheatBounds(HeatingSettings& dst) {
 static bool normalizeHeatingFreezeBounds(HeatingSettings& dst) {
   bool changed = false;
 
-  if (dst.freezeProtection.highTemp < dst.freezeProtection.lowTemp) {
-    dst.freezeProtection.highTemp = dst.freezeProtection.lowTemp;
+  if (dst.freezeProtection.highTemp <= dst.freezeProtection.lowTemp) {
+    dst.freezeProtection.highTemp = dst.freezeProtection.lowTemp + 1;
     changed = true;
   }
 
