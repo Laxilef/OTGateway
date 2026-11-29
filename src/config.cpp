@@ -282,7 +282,7 @@ void initConfig() {
   configureLoggingTask.forceRun();
 
   settingsSaveTask.setInterval(100);
-  coreTaskManager.addTask(settingsSaveTask);
+  appTaskManager.addTask(settingsSaveTask);
 }
 
 // JSON API

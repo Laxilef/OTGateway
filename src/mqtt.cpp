@@ -27,14 +27,14 @@ static std::string mqttPrefix;  // NOLINT(runtime/string)
 static std::atomic<unsigned long> mqttConnectedAt{0};
 static unsigned long mqttPublishedSensorAt[SENSORS_AMOUNT] = {};
 
-// Only Core accesses snapshots and the sorted publication timestamps.
+// Only App accesses snapshots and the sorted publication timestamps.
 static StructSnapshot<Settings> settingsSnapshot(settings);
 static StructSnapshot<Variables> varsSnapshot(vars);
 static StructTimestampMap<96> mqttPublishTimes;
 
 static std::atomic<bool> mqttRefreshRequested{false};
 static std::atomic<bool> mqttHaRefreshRequested{false};
-// Discovery and its synchronous publisher run only on Core.
+// Discovery and its synchronous publisher run only on App.
 static std::bitset<HA_ENTITY_COUNT> mqttHaPendingEntities;
 static std::bitset<SENSORS_AMOUNT> mqttHaPendingSensors;
 
@@ -1201,31 +1201,31 @@ void stopMqtt(bool destroy = false) {
   }
 
   if (mqttPublishSettingsTask) {
-    coreTaskManager.removeTask(*mqttPublishSettingsTask);
+    appTaskManager.removeTask(*mqttPublishSettingsTask);
     delete mqttPublishSettingsTask;
     mqttPublishSettingsTask = nullptr;
   }
 
   if (mqttPublishStateTask) {
-    coreTaskManager.removeTask(*mqttPublishStateTask);
+    appTaskManager.removeTask(*mqttPublishStateTask);
     delete mqttPublishStateTask;
     mqttPublishStateTask = nullptr;
   }
 
   if (mqttPublishSensorsTask) {
-    coreTaskManager.removeTask(*mqttPublishSensorsTask);
+    appTaskManager.removeTask(*mqttPublishSensorsTask);
     delete mqttPublishSensorsTask;
     mqttPublishSensorsTask = nullptr;
   }
 
   if (mqttReconfigureSensorsTask) {
-    coreTaskManager.removeTask(*mqttReconfigureSensorsTask);
+    appTaskManager.removeTask(*mqttReconfigureSensorsTask);
     delete mqttReconfigureSensorsTask;
     mqttReconfigureSensorsTask = nullptr;
   }
 
   if (mqttPublishHaTask) {
-    coreTaskManager.removeTask(*mqttPublishHaTask);
+    appTaskManager.removeTask(*mqttPublishHaTask);
     delete mqttPublishHaTask;
     mqttPublishHaTask = nullptr;
   }
@@ -1487,7 +1487,7 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
     });
 
     task->setInterval(50).setEnabledWhen(isMqttReadyForPublish);
-    coreTaskManager.addTask(*task);
+    appTaskManager.addTask(*task);
 
     std::lock_guard<std::mutex> lock(mqttMutex);
     mqttPublishSettingsTask = task;
@@ -1502,7 +1502,7 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
     });
 
     task->setInterval(50).setEnabledWhen(isMqttReadyForPublish);
-    coreTaskManager.addTask(*task);
+    appTaskManager.addTask(*task);
 
     std::lock_guard<std::mutex> lock(mqttMutex);
     mqttPublishStateTask = task;
@@ -1658,7 +1658,7 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
     });
 
     task->setInterval(250).setEnabledWhen(isMqttReadyForPublish);
-    coreTaskManager.addTask(*task);
+    appTaskManager.addTask(*task);
 
     std::lock_guard<std::mutex> lock(mqttMutex);
     mqttPublishHaTask = task;
@@ -1757,7 +1757,7 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
     });
 
     task->setInterval(500).setEnabledWhen(isMqttReady);
-    coreTaskManager.addTask(*task);
+    appTaskManager.addTask(*task);
 
     std::lock_guard<std::mutex> lock(mqttMutex);
     mqttReconfigureSensorsTask = task;
@@ -1822,7 +1822,7 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
       std::lock_guard<std::mutex> lock(mqttSensorsMutex);
       return mqttSensorChanges.empty();
     });
-    coreTaskManager.addTask(*task);
+    appTaskManager.addTask(*task);
 
     std::lock_guard<std::mutex> lock(mqttMutex);
     mqttPublishSensorsTask = task;
@@ -1857,7 +1857,7 @@ void initMqtt() {
     return !upgrading && !restartTask.scheduled() && !restartTask.active();
   });
 
-  coreTaskManager.addTask(mqttConfigureTask);
+  appTaskManager.addTask(mqttConfigureTask);
   onNetworkEvent([](NetworkEvent event) {
     if (event == NetworkEvent::CONNECTED || event == NetworkEvent::DISCONNECTED || event == NetworkEvent::EVENTS_OVERFLOW) {
       requestReconfigureMqtt();

@@ -365,7 +365,7 @@ def report(args):
     known_reason = re.fullmatch(
       r'OTGateway native dump test OTG-S3-[0-9]{8}-r[0-9]+; uptime_us=([0-9]+); marker=43525348', reason)
     low_heap = reason == 'OTGateway: low internal heap'
-    startup_failure = re.fullmatch(r'Failed to start (?:OpenTherm|Core|System) task manager', reason)
+    startup_failure = re.fullmatch(r'Failed to start (?:OpenTherm|App|Core|System) task manager', reason)
     words = struct.unpack('<' + 'I' * (len(extra.desc) // 4), extra.desc) if extra else ()
     crashed_tcb = words[0] if words else None
     mi = Mi(gdb_arguments(dump, header, rom))

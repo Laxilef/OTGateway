@@ -74,7 +74,7 @@ bool applyAction(std::string_view action, bool value);
 // Application state and task managers
 inline std::atomic<bool> upgrading{false};
 extern Variables vars;
-extern TaskManager coreTaskManager;
+extern TaskManager appTaskManager;
 extern TaskManager systemTaskManager;
 extern TaskManager openthermTaskManager;
 extern TaskManager sensorsTaskManager;

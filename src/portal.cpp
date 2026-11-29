@@ -237,23 +237,23 @@ static void restApi() {
       return true;
     }
 
-    // Prepare for upgrade and pause Core tasks
+    // Prepare for upgrade and pause App tasks
     upgrading = true;
-    coreTaskManager.pause();
+    appTaskManager.pause();
 
-    // Core owns MQTT; finish its current callback before stopping the client.
-    if (!coreTaskManager.waitForPaused(5000)) {
+    // App owns MQTT; finish its current callback before stopping the client.
+    if (!appTaskManager.waitForPaused(5000)) {
       upgrading = false;
 
       if (!restartTask.scheduled() && !restartTask.active()) {
-        coreTaskManager.resume();
+        appTaskManager.resume();
       }
 
-      ESP_LOGW(L_PORTAL_OTA, "Core task manager pause not confirmed, upgrade cancelled");
+      ESP_LOGW(L_PORTAL_OTA, "App task manager pause not confirmed, upgrade cancelled");
       return false;
     }
 
-    // Stop MQTT after Core has paused
+    // Stop MQTT after App has paused
     stopMqtt(false);
 
     // An MQTT command already in flight may have scheduled a restart before end().
@@ -269,7 +269,7 @@ static void restApi() {
       upgrading = false;
 
       if (!restartTask.scheduled() && !restartTask.active()) {
-        coreTaskManager.resume();
+        appTaskManager.resume();
         sensorsTaskManager.resume();
       }
 
@@ -284,7 +284,7 @@ static void restApi() {
       upgrading = false;
 
       if (!restartTask.scheduled() && !restartTask.active()) {
-        coreTaskManager.resume();
+        appTaskManager.resume();
         sensorsTaskManager.resume();
         openthermTaskManager.resume();
       }
@@ -316,7 +316,7 @@ static void restApi() {
     // Resume tasks after a failed upgrade
     upgrading = false;
     if (status != 202 && !restartTask.scheduled() && !restartTask.active()) {
-      coreTaskManager.resume();
+      appTaskManager.resume();
       sensorsTaskManager.resume();
       openthermTaskManager.resume();
     }

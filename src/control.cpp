@@ -435,21 +435,21 @@ static Task externalPumpTask("External pump", [](void*) {
 
 void initControl() {
   freezeProtectionTask.setInterval(1000);
-  coreTaskManager.addTask(freezeProtectionTask);
+  appTaskManager.addTask(freezeProtectionTask);
 
   emergencyTask.setInterval(1000);
-  coreTaskManager.addTask(emergencyTask);
+  appTaskManager.addTask(emergencyTask);
 
   // The OpenTherm loop previously skipped overheat control while disconnected.
   overheatProtectionTask.setEnabledWhen([] {
     return vars.slave.connected;
   });
   overheatProtectionTask.setInterval(1000);
-  coreTaskManager.addTask(overheatProtectionTask);
+  appTaskManager.addTask(overheatProtectionTask);
 
   cascadeTask.setInterval(1000);
-  coreTaskManager.addTask(cascadeTask);
+  appTaskManager.addTask(cascadeTask);
 
   externalPumpTask.setInterval(1000);
-  coreTaskManager.addTask(externalPumpTask);
+  appTaskManager.addTask(externalPumpTask);
 }

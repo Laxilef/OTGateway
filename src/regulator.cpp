@@ -312,8 +312,8 @@ void initRegulator() {
   pidTask.resume(pidTask.interval());
 
   // Apply mode changes and turbo auto-disable before a PID calculation due on the same pass.
-  coreTaskManager.addTask(regulatorTask);
-  coreTaskManager.addTask(pidTask);
-  coreTaskManager.addTask(equithermTask);
+  appTaskManager.addTask(regulatorTask);
+  appTaskManager.addTask(pidTask);
+  appTaskManager.addTask(equithermTask);
   equithermTask.pause();
 }
