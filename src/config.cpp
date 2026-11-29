@@ -2656,7 +2656,7 @@ static SettingResult applySetting(EquithermSettings& dst, std::string_view path,
       return {};
     }
 
-    if (value <= 0.01f || value > 2.0f) {
+    if (value < 0.2f || value > 2.0f) {
       return {};
     }
 

@@ -305,7 +305,7 @@ bool publishHaEntity(HaEntity entityId, bool remove) {
         number->commandTopic = number->stateTopic + "/set";
         number->category = HA::Category::CONFIG;
         number->mode = HA::NumberMode::BOX;
-        number->min = 0.011f;
+        number->min = 0.2f;
         number->max = 2;
         number->step = 0.001f;
         number->icon = "mdi:exponent";
