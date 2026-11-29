@@ -1,11 +1,13 @@
 #define LOG_LOCAL_LEVEL ESP_LOG_VERBOSE
 
 #include <app.h>
+#include <esp_system.h>
 
 #include <ESP32OT.h>
 #include <atomic>
 
 // Application state and ID polling belong to this manager; the library owns RMT.
+TaskManager openthermTaskManager("OpenTherm");
 
 static const unsigned short masterReadyTime = 60000u;
 static const unsigned int resetBusInterval = 120000u;
@@ -2338,4 +2340,12 @@ void initOpenTherm() {
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readCoolingHoursTask);
+
+
+  // Start
+  if (!openthermTaskManager.asyncStart(4096, 5, 0, 10, false)) {
+    esp_system_abort("Failed to start OpenTherm task manager");
+  }
+
+  ESP_LOGI(L_MAIN, "Started %s task manager", openthermTaskManager.name());
 }

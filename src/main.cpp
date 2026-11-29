@@ -20,9 +20,6 @@
 Sensors::Result sensorsResults[SENSORS_AMOUNT];
 
 TaskManager appTaskManager("App");
-TaskManager systemTaskManager("System");
-TaskManager openthermTaskManager("OpenTherm");
-TaskManager sensorsTaskManager("Sensors");
 
 
 extern "C" void app_main() {
@@ -45,7 +42,6 @@ extern "C" void app_main() {
   #endif
 
   initArduino();
-
   initCoreDumpMetrics();
   Sensors::setMaxSensors(SENSORS_AMOUNT);
   Sensors::settings = sensorsSettings;
@@ -59,41 +55,18 @@ extern "C" void app_main() {
 
   initConfig();
   initNetwork();
-  initSensors();
   initControl();
   initRegulator();
   initLeds();
   initMqtt();
   initPortal();
-  initSystem();
   initOpenTherm();
+  initSystem();
+  initSensors();
 
-  // RMT has its own worker; this manager schedules synchronous boiler operations.
-  if (!openthermTaskManager.asyncStart(4096, 5, 0, 10, false)) {
-    esp_system_abort("Failed to start OpenTherm task manager");
-  }
-  ESP_LOGI(L_MAIN, "Started %s task manager", openthermTaskManager.name());
-
-  // App runs control and MQTT tasks; poll their intervals every 100 ms.
+  // App runs control and MQTT tasks
   if (!appTaskManager.asyncStart(4608, 4, tskNO_AFFINITY, 100, false)) {
     esp_system_abort("Failed to start App task manager");
   }
   ESP_LOGI(L_MAIN, "Started %s task manager", appTaskManager.name());
-
-  // System keeps maintenance, networking and restart handling active during App pauses.
-  if (!systemTaskManager.asyncStart(5120, 3, tskNO_AFFINITY, 100, false)) {
-    esp_system_abort("Failed to start System task manager");
-  }
-  ESP_LOGI(L_MAIN, "Started %s task manager", systemTaskManager.name());
-
-  BaseType_t sensorsCore = tskNO_AFFINITY;
-  #if USE_BLE && defined(CONFIG_BT_NIMBLE_PINNED_TO_CORE)
-    sensorsCore = CONFIG_BT_NIMBLE_PINNED_TO_CORE;
-  #endif
-
-  // Keep physical sensor I/O and result processing outside the App worker.
-  if (!sensorsTaskManager.asyncStart(4096, 4, sensorsCore, 1000, false)) {
-    esp_system_abort("Failed to start Sensors task manager");
-  }
-  ESP_LOGI(L_MAIN, "Started %s task manager", sensorsTaskManager.name());
 }

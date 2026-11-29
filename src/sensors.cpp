@@ -4,6 +4,7 @@
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include <esp32DHT.h>
+#include <esp_system.h>
 #include <math.h>
 #include <string.h>
 
@@ -15,6 +16,14 @@
   #include <NimBLEDevice.h>
   #include <WiFi.h>
 #endif
+
+#if USE_BLE && defined(CONFIG_BT_NIMBLE_PINNED_TO_CORE)
+static constexpr BaseType_t SENSORS_TASK_CORE = CONFIG_BT_NIMBLE_PINNED_TO_CORE;
+#else
+static constexpr BaseType_t SENSORS_TASK_CORE = tskNO_AFFINITY;
+#endif
+
+TaskManager sensorsTaskManager("Sensors");
 
 #if USE_BLE
 class BluetoothScanCallbacks : public NimBLEScanCallbacks {
@@ -992,4 +1001,12 @@ void initSensors() {
   updateSensorsTask.setInterval(1000)
     .setEnabledWhen(canRunSensors);
   sensorsTaskManager.addTask(updateSensorsTask);
+
+
+  // Start
+  if (!sensorsTaskManager.asyncStart(4096, 4, SENSORS_TASK_CORE, 1000, false)) {
+    esp_system_abort("Failed to start Sensors task manager");
+  }
+
+  ESP_LOGI(L_MAIN, "Started %s task manager", sensorsTaskManager.name());
 }
