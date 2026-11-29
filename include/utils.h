@@ -5,10 +5,66 @@
 #include <string.h>
 #include <time.h>
 
+#include <cerrno>
 #include <cmath>
+#include <cstdlib>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "types.h"
+
+inline std::string_view trimPayload(std::string_view payload) {
+  const auto first = payload.find_first_not_of(" \t\r\n");
+  if (first == std::string_view::npos) {
+    return {};
+  }
+
+  return payload.substr(first, payload.find_last_not_of(" \t\r\n") - first + 1);
+}
+
+// text must be NUL-terminated; length may exclude trailing whitespace.
+inline std::optional<float> parseNumber(const char* text, size_t length) {
+  if (text == nullptr || length == 0) {
+    return std::nullopt;
+  }
+
+  const auto payload = std::string_view(text, length);
+  const char first = payload.front();
+
+  // strtof also accepts leading whitespace, '+' and hexadecimal numbers.
+  if ((first < '0' || first > '9') && first != '-' && first != '.') {
+    return std::nullopt;
+  }
+
+  if (payload.find_first_of("xX") != std::string_view::npos) {
+    return std::nullopt;
+  }
+
+  char* end;
+  errno = 0;
+  const float parsed = std::strtof(text, &end);
+  if (end != text + length || !std::isfinite(parsed) || (errno == ERANGE && parsed == 0.0f)) {
+    return std::nullopt;
+  }
+
+  return parsed;
+}
+
+inline std::optional<float> parseNumber(std::string_view payload, uint8_t bufferSize = 17) {
+  if (payload.empty() || bufferSize < 2) {
+    return std::nullopt;
+  }
+
+  // Long input is intentionally truncated to leave room for the terminating NUL.
+  payload = payload.substr(0, bufferSize - 1);
+
+  char buffer[bufferSize];
+  memcpy(buffer, payload.data(), payload.size());
+  buffer[payload.size()] = '\0';
+
+  return parseNumber(buffer, payload.size());
+}
 
 inline std::string getChipId(const char* prefix = nullptr, const char* suffix = nullptr) {
   std::string chipId;

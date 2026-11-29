@@ -817,55 +817,135 @@ static void restApi() {
     request->send(response);
   }).addMiddleware(&authMiddleware);
 
+  // Set sensor value (JSON)
   auto& sensorValueHandler = webServer->on(AsyncURIMatcher::exact("/api/sensor/value"), HTTP_POST, [](AsyncWebServerRequest *request, JsonVariant &requestDoc) {
     if (upgrading || restartTask.scheduled() || restartTask.active()) {
       return request->send(503);
-    }
 
-    if (!requestDoc.is<JsonObjectConst>() || !requestDoc.size()) {
+    } else if (!requestDoc.is<JsonObjectConst>() || !requestDoc.size()) {
+      return request->send(400);
+
+    } else if (!request->hasParam("id") || !requestDoc[S_VALUE].is<float>()) {
       return request->send(400);
     }
 
-    if (!request->hasParam("id")) {
-      return request->send(400);
-    }
+    // Read sensor value
+    const auto value = requestDoc[S_VALUE].as<float>();
+    requestDoc.clear();
 
+    // Parse sensor ID
     const auto& id = request->getParam("id")->value();
     const auto sensorId = Sensors::parseId(id.c_str());
     if (!sensorId) {
       return request->send(404);
     }
 
-    if (!requestDoc[S_VALUE].is<float>()) {
-      return request->send(400);
-    }
-
-    const auto value = requestDoc[S_VALUE].as<float>();
-    requestDoc.clear();
+    // Try to set sensor value
     if (!Sensors::setManualValueById(*sensorId, value, settings.system.unitSystem)) {
       return request->send(400);
     }
 
+    // Request MQTT publication
     requestPublishMqttSensor(*sensorId);
 
+    // If the noresponse parameter is provided,
+    // simply return HTTP 201 with an empty body.
     if (request->hasParam("noresponse")) {
       return request->send(201);
     }
 
+    // Get sensor snapshot for response
     const auto sensor = Sensors::getSnapshot(*sensorId);
     if (!sensor) {
       return request->send(404);
     }
 
+    // Prepare response
     auto *response = new AsyncJsonResponse();
     auto& responseDoc = response->getRoot();
     toJson(sensor->settings, sensor->result, responseDoc);
+
+    // Send response
     response->setLength();
     response->setCode(201);
     request->send(response);
   });
-  sensorValueHandler.setMaxContentLength(1024);
+  sensorValueHandler.setMaxContentLength(64);
   sensorValueHandler.addMiddleware(&authMiddleware);
+
+
+  // Set sensor value (form)
+  webServer->on(AsyncURIMatcher::exact("/api/sensor/value"), HTTP_POST, [](AsyncWebServerRequest *request) {
+    if (upgrading || restartTask.scheduled() || restartTask.active()) {
+      return request->send(503);
+
+    } else if (request->contentLength() > 64) {
+      return request->send(413);
+
+    } else if (!request->hasParam("id")) {
+      return request->send(400);
+    }
+
+    // Parse sensor ID
+    const auto& id = request->getParam("id")->value();
+    const auto sensorId = Sensors::parseId(id.c_str());
+    if (!sensorId) {
+      return request->send(404);
+    }
+
+    // Read POST payload
+    const auto* parameter = request->getParam(S_VALUE, true);
+    if (parameter == nullptr) {
+      parameter = request->getParam("body", true);
+    }
+
+    if (parameter == nullptr) {
+      return request->send(400);
+    }
+
+    // Validate payload length
+    const auto& text = parameter->value();
+    const auto payload = trimPayload(std::string_view(text.c_str(), text.length()));
+    if (payload.size() >= 17) {
+      return request->send(400);
+    }
+
+    // Parse numeric value
+    const auto value = parseNumber(payload.data(), payload.size());
+    if (!value) {
+      return request->send(400);
+    }
+
+    // Try to set sensor value
+    if (!Sensors::setManualValueById(*sensorId, *value, settings.system.unitSystem)) {
+      return request->send(400);
+    }
+
+    // Request MQTT publication
+    requestPublishMqttSensor(*sensorId);
+
+    // If the noresponse parameter is provided,
+    // simply return HTTP 201 with an empty body.
+    if (request->hasParam("noresponse")) {
+      return request->send(201);
+    }
+
+    // Get sensor snapshot for response
+    const auto sensor = Sensors::getSnapshot(*sensorId);
+    if (!sensor) {
+      return request->send(404);
+    }
+
+    // Prepare response
+    auto *response = new AsyncJsonResponse();
+    auto& responseDoc = response->getRoot();
+    toJson(sensor->settings, sensor->result, responseDoc);
+
+    // Send response
+    response->setLength();
+    response->setCode(201);
+    request->send(response);
+  }).addMiddleware(&authMiddleware);
 
 
   // vars
