@@ -393,10 +393,10 @@
       "emergency": {
         "desc": "紧急模式会在以下情况自动激活（当PID或气候补偿无法计算热媒设定值时）：<br />启用气候补偿但室外温度传感器断开连接；<br />启用PID或 OpenTherm 选项中启用<i>原生供暖控制</i>但室内温度传感器断开连接。<br /><b>注意：</b> 网络故障或MQTT 服务器连接故障时，类型为<i>通过MQTT/API手动控制</i>的传感器将显示为断开连接状态。",
         "target": {
-          "title": "目标温度",
-          "note": "<b>重要提示：</b> 若启用OpenTherm选项 <i>«原生供暖控制»</i>，此处设定值为<u>目标室内温度</u>；<br />其他所有情况下，此处设定值为 <u>目标热媒出水温度</u>."
+          "title": "目标温度"
         },
-        "thresholdTime": "状态变化延时 <small>(秒)</small>"
+        "thresholdTime": "状态变化延时 <small>(秒)</small>",
+        "note": "<b>重要提示：</b> 若启用OpenTherm选项 <i>«原生供暖控制»</i>，此处设定值为<u>目标室内温度</u>；<br />其他所有情况下，此处设定值为 <u>目标热媒出水温度</u>."
       },
       "equitherm": {
         "slope": {
@@ -492,14 +492,20 @@
         }
       },
       "mqtt": {
-        "homeAssistantDiscovery": "HomeAssistant 自动发现",
-        "homeAssistantDiscoveryPrefix": "HomeAssistant 自动发现前缀",
+        "haDiscovery": "HomeAssistant 自动发现",
+        "haDiscoveryPrefix": "HomeAssistant 自动发现前缀",
         "server": "服务器地址",
         "port": "端口",
         "user": "用户名",
         "password": "密码",
-        "prefix": "Prefix 前缀",
-        "interval": "发布间隔 <small>(秒)</small>"
+        "prefix": {
+          "title": "设备前缀",
+          "note": "设备 MQTT 主题的前缀，每台设备必须唯一"
+        },
+        "interval": {
+          "title": "发布间隔",
+          "note": "强制发布数值的周期，即使数值未发生变化也会发布（秒）"
+        }
       },
       "extPump": {
         "use": "使用外置循环泵",

@@ -393,10 +393,10 @@
       "emergency": {
         "desc": "Emergency mode is activated automatically when «PID» or «Equitherm» cannot calculate the heat carrier setpoint:<br />- if «Equitherm» is enabled and the outdoor temperature sensor is disconnected;<br />- if «PID» or OT option <i>«Native heating control»</i> is enabled and the indoor temperature sensor is disconnected.<br /><b>Note:</b> On network fault or MQTT fault, sensors with <i>«Manual via MQTT/API»</i> type will be in DISCONNECTED state.",
         "target": {
-          "title": "Target temperature",
-          "note": "<b>Important:</b> <u>Target indoor temperature</u> if OT option <i>«Native heating control»</i> is enabled.<br />In all other cases, the <u>target heat carrier temperature</u>."
+          "title": "Target temperature"
         },
-        "thresholdTime": "State change delay <small>(sec)</small>"
+        "thresholdTime": "State change delay <small>(sec)</small>",
+        "note": "<b>Important:</b> <u>Target indoor temperature</u> if OT option <i>«Native heating control»</i> is enabled.<br />In all other cases, the <u>target heat carrier temperature</u>."
       },
       "equitherm": {
         "slope": {
@@ -492,14 +492,20 @@
         }
       },
       "mqtt": {
-        "homeAssistantDiscovery": "HomeAssistant Discovery",
-        "homeAssistantDiscoveryPrefix": "HomeAssistant discovery prefix",
+        "haDiscovery": "HomeAssistant Discovery",
+        "haDiscoveryPrefix": "HomeAssistant discovery prefix",
         "server": "Server",
         "port": "Port",
         "user": "User",
         "password": "Password",
-        "prefix": "Prefix",
-        "interval": "Publish interval <small>(sec)</small>"
+        "prefix": {
+          "title": "Device prefix",
+          "note": "MQTT topic prefix, unique to each device"
+        },
+        "interval": {
+          "title": "Publish interval",
+          "note": "Interval for forced publication of values, even when unchanged (in seconds)"
+        }
       },
       "extPump": {
         "use": "Use external pump",

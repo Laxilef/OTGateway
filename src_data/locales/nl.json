@@ -393,10 +393,10 @@
       "emergency": {
         "desc": "Noodmodus wordt automatisch geactiveerd wanneer «PID» of «Equitherm» het instelpunt van de warmtedrager niet kan berekenen:<br />- als «Equitherm» is ingeschakeld en de buitentemperatuursensor is losgekoppeld;<br />- als «PID» of OT-optie <i>«Natuurlijke verwarmingsregeling»</i> is ingeschakeld en de binnentemperatuursensor is losgekoppeld.<br /><b>Let op:</b> Bij een netwerk- of MQTT-storing krijgen sensoren van het type <i>«Handmatig via MQTT/API»</i> de status ONVERBONDEN.",
         "target": {
-          "title": "Doeltemperatuur",
-          "note": "<b>Belangrijk:</b> <u>Doel binnentemperatuur</u> als OT-optie <i>«Natuurlijke verwarmingsregeling»</i> is ingeschakeld.<br />In alle andere gevallen, de <u>doel warmtedragertemperatuur</u>."
+          "title": "Doeltemperatuur"
         },
-        "thresholdTime": "Vertraging bij statuswijziging <small>(sec)</small>"
+        "thresholdTime": "Vertraging bij statuswijziging <small>(sec)</small>",
+        "note": "<b>Belangrijk:</b> <u>Doel binnentemperatuur</u> als OT-optie <i>«Natuurlijke verwarmingsregeling»</i> is ingeschakeld.<br />In alle andere gevallen, de <u>doel warmtedragertemperatuur</u>."
       },
       "equitherm": {
         "slope": {
@@ -492,14 +492,20 @@
         }
       },
       "mqtt": {
-        "homeAssistantDiscovery": "HomeAssistant Discovery",
-        "homeAssistantDiscoveryPrefix": "Prefix voor HomeAssistant Discovery",
+        "haDiscovery": "HomeAssistant Discovery",
+        "haDiscoveryPrefix": "Prefix voor HomeAssistant Discovery",
         "server": "Server",
         "port": "Poort",
         "user": "Gebruiker",
         "password": "Wachtwoord",
-        "prefix": "Prefix",
-        "interval": "Publicatie-interval <small>(sec)</small>"
+        "prefix": {
+          "title": "Apparaatvoorvoegsel",
+          "note": "MQTT-topicvoorvoegsel, uniek voor elk apparaat"
+        },
+        "interval": {
+          "title": "Publicatie-interval",
+          "note": "Interval voor het geforceerd publiceren van waarden, ook als ze ongewijzigd zijn (in seconden)"
+        }
       },
       "extPump": {
         "use": "Gebruik externe pomp",

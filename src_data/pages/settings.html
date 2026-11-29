@@ -362,7 +362,6 @@
                 <label>
                   <span data-i18n>settings.emergency.target.title</span>
                   <input type="number" inputmode="numeric" name="target" min="0" max="0" step="1" required>
-                  <small data-i18n>settings.emergency.target.note</small>
                 </label>
 
                 <label>
@@ -370,6 +369,8 @@
                   <input type="number" inputmode="numeric" name="threshold_time" min="60" max="1800" step="1" required>
                 </label>
               </div>
+
+              <small data-i18n>settings.emergency.note</small>
 
               <button type="submit" data-i18n>button.save</button>
             </form>
@@ -799,14 +800,16 @@
 
                 <label>
                   <input type="checkbox" name="ha_discovery" value="true">
-                  <span data-i18n>settings.mqtt.homeAssistantDiscovery</span>
+                  <span data-i18n>settings.mqtt.haDiscovery</span>
                 </label>
               </fieldset>
 
               <label>
-                <span data-i18n>settings.mqtt.homeAssistantDiscoveryPrefix</span>
+                <span data-i18n>settings.mqtt.haDiscoveryPrefix</span>
                 <input type="text" name="ha_discovery_prefix" maxlength="32" pattern="[^+#]+" required>
               </label>
+
+              <hr />
 
               <div class="grid">
                 <label>
@@ -834,13 +837,15 @@
 
               <div class="grid">
                 <label>
-                  <span data-i18n>settings.mqtt.prefix</span>
+                  <span data-i18n>settings.mqtt.prefix.title</span>
                   <input type="text" name="prefix" maxlength="32" required>
+                  <small data-i18n>settings.mqtt.prefix.note</small>
                 </label>
 
                 <label>
-                  <span data-i18n>settings.mqtt.interval</span>
+                  <span data-i18n>settings.mqtt.interval.title</span>
                   <input type="number" inputmode="numeric" name="interval" min="15" max="3600" step="1" required>
+                  <small data-i18n>settings.mqtt.interval.note</small>
                 </label>
               </div>
 
