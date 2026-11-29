@@ -159,6 +159,18 @@ inline bool isValidTemp(const float value, UnitSystem unit, const float min = 0.
 }
 
 inline bool isFloatDifferent(float first, float second, float tolerance) {
+  if (first == second) {
+    return false;
+  }
+
+  if (std::isnan(first) && std::isnan(second)) {
+    return false;
+  }
+
+  if (!std::isfinite(first) || !std::isfinite(second)) {
+    return true;
+  }
+
   return fabsf(first - second) > tolerance;
 }
 

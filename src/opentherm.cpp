@@ -85,30 +85,50 @@ static float getCh2ChannelSetpoint() {
 }
 
 static bool needWriteRoomSetpoint(const float target) {
+  if (!std::isfinite(target)) {
+    return false;
+  }
+
   return !roomSetpointWriteTime ||
          millis() - roomSetpointWriteTime > roomSetpointWriteInterval ||
          isFloatDifferent(target, vars.slave.heating.roomTargetTemp, 0.05f);
 }
 
 static bool needWriteRoomSetpointCh2(const float target) {
+  if (!std::isfinite(target)) {
+    return false;
+  }
+
   return !ch2RoomSetpointWriteTime ||
          millis() - ch2RoomSetpointWriteTime > roomSetpointWriteInterval ||
          isFloatDifferent(target, vars.slave.ch2.roomTargetTemp, 0.05f);
 }
 
 static bool needWriteDhwSetpoint(const float target) {
+  if (!std::isfinite(target)) {
+    return false;
+  }
+
   return !dhwSetpointWriteTime ||
          millis() - dhwSetpointWriteTime > dhwSetpointWriteInterval ||
          isFloatDifferent(target, vars.slave.dhw.targetTemp, 0.05f);
 }
 
 static bool needWriteHeatingSetpoint(const float target) {
+  if (!std::isfinite(target)) {
+    return false;
+  }
+
   return !heatingSetpointWriteTime ||
          millis() - heatingSetpointWriteTime > heatingSetpointWriteInterval ||
          isFloatDifferent(target, vars.slave.heating.targetTemp, 0.05f);
 }
 
 static bool needWriteCh2Setpoint(const float target) {
+  if (!std::isfinite(target)) {
+    return false;
+  }
+
   return !ch2SetpointWriteTime ||
          millis() - ch2SetpointWriteTime > ch2SetpointWriteInterval ||
          isFloatDifferent(target, vars.slave.ch2.targetTemp, 0.05f);

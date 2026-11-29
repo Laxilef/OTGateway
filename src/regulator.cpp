@@ -75,7 +75,7 @@ static Task pidTask("PID", Task::Type::FOREVER, [](void*) {
   }
 
   float result = pidRegulator.getResult();
-  if (isFloatDifferent(pidResult, result, 0.09f)) {
+  if (std::isfinite(result) && isFloatDifferent(pidResult, result, 0.09f)) {
     pidResult = result;
     ESP_LOGI(L_REGULATOR_PID, "New result: %.2f", result);
     ESP_LOGD(L_REGULATOR_PID, "Integral: %.2f", pidRegulator.integral);

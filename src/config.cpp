@@ -977,24 +977,24 @@ SettingResult fromJson(JsonVariantConst src, OpenThermSettings& dst) {
   result.accepted = ch2DisablingActionResult.accepted || result.accepted;
 
   if (src[S_MIN_POWER].is<float>()) {
-    const auto value = src[S_MIN_POWER].as<float>();
+    const auto value = roundf(src[S_MIN_POWER].as<float>(), 2);
 
     if (value >= 0 && value <= 1000) {
       result.accepted = true;
       if (isFloatDifferent(value, dst.minPower, 0.0001f)) {
-        dst.minPower = roundf(value, 2);
+        dst.minPower = value;
         result.changed = true;
       }
     }
   }
 
   if (src[S_MAX_POWER].is<float>()) {
-    const auto value = src[S_MAX_POWER].as<float>();
+    const auto value = roundf(src[S_MAX_POWER].as<float>(), 2);
 
     if (value >= 0 && value <= 1000) {
       result.accepted = true;
       if (isFloatDifferent(value, dst.maxPower, 0.0001f)) {
-        dst.maxPower = roundf(value, 2);
+        dst.maxPower = value;
         result.changed = true;
       }
     }
@@ -1364,10 +1364,10 @@ static SettingResult setEmergencyTarget(EmergencySettings& dst, float value) {
     value = noRegulators ? DEFAULT_HEATING_TARGET_TEMP : THERMOSTAT_INDOOR_DEFAULT_TEMP;
   }
 
-  value = constrain(value, minTemp, maxTemp);
+  value = roundf(constrain(value, minTemp, maxTemp), 2);
 
   if (isFloatDifferent(dst.target, value, 0.0001f)) {
-    dst.target = roundf(value, 2);
+    dst.target = value;
     changed = true;
   }
 
@@ -1475,10 +1475,10 @@ static SettingResult setHeatingTarget(HeatingSettings& dst, float value) {
     value = smartControl ? THERMOSTAT_INDOOR_DEFAULT_TEMP : DEFAULT_HEATING_TARGET_TEMP;
   }
 
-  value = constrain(value, minTemp, maxTemp);
+  value = roundf(constrain(value, minTemp, maxTemp), 2);
 
   if (isFloatDifferent(dst.target, value, 0.0001f)) {
-    dst.target = roundf(value, 2);
+    dst.target = value;
     changed = true;
   }
 
@@ -1536,8 +1536,9 @@ static SettingResult applySetting(HeatingSettings& dst, std::string_view path, f
       return {};
     }
 
+    value = roundf(value, 2);
     if (isFloatDifferent(value, dst.hysteresis.value, 0.0001f)) {
-      dst.hysteresis.value = roundf(value, 2);
+      dst.hysteresis.value = value;
       changed = true;
     }
 
@@ -1555,8 +1556,9 @@ static SettingResult applySetting(HeatingSettings& dst, std::string_view path, f
       return {};
     }
 
+    value = roundf(value, 3);
     if (isFloatDifferent(value, dst.turboFactor, 0.0001f)) {
-      dst.turboFactor = roundf(value, 3);
+      dst.turboFactor = value;
       changed = true;
     }
 
@@ -2242,8 +2244,9 @@ static SettingResult applySetting(PidSettings& dst, std::string_view path, float
       return {};
     }
 
+    value = roundf(value, 3);
     if (isFloatDifferent(value, dst.p_factor, 0.0001f)) {
-      dst.p_factor = roundf(value, 3);
+      dst.p_factor = value;
       changed = true;
     }
 
@@ -2261,8 +2264,9 @@ static SettingResult applySetting(PidSettings& dst, std::string_view path, float
       return {};
     }
 
+    value = roundf(value, 4);
     if (isFloatDifferent(value, dst.i_factor, 0.0001f)) {
-      dst.i_factor = roundf(value, 4);
+      dst.i_factor = value;
       changed = true;
     }
 
@@ -2280,8 +2284,9 @@ static SettingResult applySetting(PidSettings& dst, std::string_view path, float
       return {};
     }
 
+    value = roundf(value, 1);
     if (isFloatDifferent(value, dst.d_factor, 0.0001f)) {
-      dst.d_factor = roundf(value, 1);
+      dst.d_factor = value;
       changed = true;
     }
 
@@ -2374,8 +2379,9 @@ static SettingResult applySetting(PidSettings& dst, std::string_view path, float
       return {};
     }
 
+    value = roundf(value, 3);
     if (isFloatDifferent(value, dst.deadband.p_multiplier, 0.0001f)) {
-      dst.deadband.p_multiplier = roundf(value, 3);
+      dst.deadband.p_multiplier = value;
       changed = true;
     }
 
@@ -2393,8 +2399,9 @@ static SettingResult applySetting(PidSettings& dst, std::string_view path, float
       return {};
     }
 
+    value = roundf(value, 3);
     if (isFloatDifferent(value, dst.deadband.i_multiplier, 0.0001f)) {
-      dst.deadband.i_multiplier = roundf(value, 3);
+      dst.deadband.i_multiplier = value;
       changed = true;
     }
 
@@ -2412,8 +2419,9 @@ static SettingResult applySetting(PidSettings& dst, std::string_view path, float
       return {};
     }
 
+    value = roundf(value, 3);
     if (isFloatDifferent(value, dst.deadband.d_multiplier, 0.0001f)) {
-      dst.deadband.d_multiplier = roundf(value, 3);
+      dst.deadband.d_multiplier = value;
       changed = true;
     }
 
@@ -2431,8 +2439,9 @@ static SettingResult applySetting(PidSettings& dst, std::string_view path, float
       return {};
     }
 
+    value = roundf(value, 2);
     if (isFloatDifferent(value, dst.deadband.thresholdHigh, 0.0001f)) {
-      dst.deadband.thresholdHigh = roundf(value, 2);
+      dst.deadband.thresholdHigh = value;
       changed = true;
     }
 
@@ -2450,8 +2459,9 @@ static SettingResult applySetting(PidSettings& dst, std::string_view path, float
       return {};
     }
 
+    value = roundf(value, 2);
     if (isFloatDifferent(value, dst.deadband.thresholdLow, 0.0001f)) {
-      dst.deadband.thresholdLow = roundf(value, 2);
+      dst.deadband.thresholdLow = value;
       changed = true;
     }
 
@@ -2630,8 +2640,9 @@ static SettingResult applySetting(EquithermSettings& dst, std::string_view path,
       return {};
     }
 
+    value = roundf(value, 3);
     if (isFloatDifferent(value, dst.slope, 0.0001f)) {
-      dst.slope = roundf(value, 3);
+      dst.slope = value;
       changed = true;
     }
 
@@ -2649,8 +2660,9 @@ static SettingResult applySetting(EquithermSettings& dst, std::string_view path,
       return {};
     }
 
+    value = roundf(value, 3);
     if (isFloatDifferent(value, dst.exponent, 0.0001f)) {
-      dst.exponent = roundf(value, 3);
+      dst.exponent = value;
       changed = true;
     }
 
@@ -2668,8 +2680,9 @@ static SettingResult applySetting(EquithermSettings& dst, std::string_view path,
       return {};
     }
 
+    value = roundf(value, 2);
     if (isFloatDifferent(value, dst.shift, 0.0001f)) {
-      dst.shift = roundf(value, 2);
+      dst.shift = value;
       changed = true;
     }
 
@@ -2687,8 +2700,9 @@ static SettingResult applySetting(EquithermSettings& dst, std::string_view path,
       return {};
     }
 
+    value = roundf(value, 3);
     if (isFloatDifferent(value, dst.targetDiffFactor, 0.0001f)) {
-      dst.targetDiffFactor = roundf(value, 3);
+      dst.targetDiffFactor = value;
       changed = true;
     }
 
@@ -3407,12 +3421,12 @@ SettingResult fromJson(const JsonVariantConst src, Sensors::Settings& dst) {
 
   // offset
   if (src[S_OFFSET].is<float>()) {
-    const auto value = src[S_OFFSET].as<float>();
+    const auto value = roundf(src[S_OFFSET].as<float>(), 2);
 
     if (value >= -20.0f && value <= 20.0f) {
       result.accepted = true;
       if (isFloatDifferent(value, dst.offset, 0.0001f)) {
-        dst.offset = roundf(value, 2);
+        dst.offset = value;
         result.changed = true;
       }
     }
@@ -3420,12 +3434,12 @@ SettingResult fromJson(const JsonVariantConst src, Sensors::Settings& dst) {
 
   // factor
   if (src[S_FACTOR].is<float>()) {
-    const auto value = src[S_FACTOR].as<float>();
+    const auto value = roundf(src[S_FACTOR].as<float>(), 3);
 
-    if (value > 0.09f && value <= 100.0f) {
+    if (value >= 0.09f && value <= 100.0f) {
       result.accepted = true;
       if (isFloatDifferent(value, dst.factor, 0.0001f)) {
-        dst.factor = roundf(value, 3);
+        dst.factor = value;
         result.changed = true;
       }
     }
@@ -3444,12 +3458,12 @@ SettingResult fromJson(const JsonVariantConst src, Sensors::Settings& dst) {
 
   // filtering factor
   if (src[S_FILTERING_FACTOR].is<float>()) {
-    const auto value = src[S_FILTERING_FACTOR].as<float>();
+    const auto value = roundf(src[S_FILTERING_FACTOR].as<float>(), 3);
 
     if (value >= 0.001f && value <= 1.0f) {
       result.accepted = true;
       if (isFloatDifferent(value, dst.filteringFactor, 0.0001f)) {
-        dst.filteringFactor = roundf(value, 3);
+        dst.filteringFactor = value;
         result.changed = true;
       }
     }
