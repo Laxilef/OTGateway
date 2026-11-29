@@ -230,10 +230,9 @@ bool initLogging() {
 
   configureLoggingTask.forceRun();
   loggingQueue.store(queue, std::memory_order_release);
-  systemTaskManager.addTask(configureLoggingTask);
 
-  sendLogsTask.setInterval(10);
-  systemTaskManager.addTask(sendLogsTask);
+  systemTaskManager.addTask(configureLoggingTask);
+  systemTaskManager.addTask(sendLogsTask.setInterval(10));
 
   return true;
 }

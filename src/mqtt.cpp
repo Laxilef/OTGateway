@@ -1852,15 +1852,16 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
 });
 
 void initMqtt() {
+  onNetworkEvent([](NetworkEvent event) {
+    if (event == NetworkEvent::CONNECTED || event == NetworkEvent::DISCONNECTED || event == NetworkEvent::EVENTS_OVERFLOW) {
+      requestReconfigureMqtt();
+    }
+  });
+
   // Keep only the configuration dispatcher when MQTT publications are disabled.
   mqttConfigureTask.pause().setEnabledWhen([] {
     return !upgrading && !restartTask.scheduled() && !restartTask.active();
   });
 
   appTaskManager.addTask(mqttConfigureTask);
-  onNetworkEvent([](NetworkEvent event) {
-    if (event == NetworkEvent::CONNECTED || event == NetworkEvent::DISCONNECTED || event == NetworkEvent::EVENTS_OVERFLOW) {
-      requestReconfigureMqtt();
-    }
-  });
 }

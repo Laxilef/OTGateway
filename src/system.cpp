@@ -131,12 +131,8 @@ static Task heapTask("Heap monitoring", [](void*) {
 // Initialization
 void initSystem() {
   systemTaskManager.addTask(restartTask);
-
-  maintenanceTask.setInterval(100);
-  systemTaskManager.addTask(maintenanceTask);
-
-  heapTask.setInterval(100);
-  systemTaskManager.addTask(heapTask);
+  systemTaskManager.addTask(maintenanceTask.setInterval(100));
+  systemTaskManager.addTask(heapTask.setInterval(100));
 
 
   // System keeps maintenance, networking and restart handling active during App pauses.

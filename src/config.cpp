@@ -281,8 +281,7 @@ void initConfig() {
   loadSensorsSettings();
   configureLoggingTask.forceRun();
 
-  settingsSaveTask.setInterval(100);
-  appTaskManager.addTask(settingsSaveTask);
+  appTaskManager.addTask(settingsSaveTask.setInterval(100));
 }
 
 // JSON API

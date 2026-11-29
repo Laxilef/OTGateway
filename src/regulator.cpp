@@ -299,21 +299,18 @@ static Task regulatorTask("Regulator", [](void*) {
 });
 
 void initRegulator() {
-  regulatorTask.setInterval(10000);
-
   // Pause so the first resume(value) initializes the integral for the selected mode.
   pidRegulator.pause();
 
   // Keep the PID task eligible until it has processed its own shutdown.
-  pidTask.setEnabledWhen([] {
-    return settings.pid.enabled || pidRegulator.isEnabled();
-  });
-  pidTask.setInterval(10000);
-  pidTask.resume(pidTask.interval());
+  pidTask.setInterval(10000)
+    .setEnabledWhen([] {
+      return settings.pid.enabled || pidRegulator.isEnabled();
+    })
+    .resume(pidTask.interval());
 
   // Apply mode changes and turbo auto-disable before a PID calculation due on the same pass.
-  appTaskManager.addTask(regulatorTask);
+  appTaskManager.addTask(regulatorTask.setInterval(10000));
   appTaskManager.addTask(pidTask);
-  appTaskManager.addTask(equithermTask);
-  equithermTask.pause();
+  appTaskManager.addTask(equithermTask.pause());
 }

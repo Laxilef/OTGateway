@@ -1189,8 +1189,7 @@ void initNetwork() {
   WiFi.STA.setAutoReconnect(false);
   Network.setHostname(networkSettings.hostname);
 
-  networkTask.setInterval(100);
   systemTaskManager.addTask(reconnectTask);
-  systemTaskManager.addTask(networkTask);
+  systemTaskManager.addTask(networkTask.setInterval(100));
   systemTaskManager.addTask(networkStartTask);
 }
