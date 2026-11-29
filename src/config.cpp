@@ -1532,7 +1532,7 @@ static SettingResult applySetting(HeatingSettings& dst, std::string_view path, f
       return {};
     }
 
-    if (value < 0.0f || value > 15.0f) {
+    if (value < 0.05f || value > 15.0f) {
       return {};
     }
 

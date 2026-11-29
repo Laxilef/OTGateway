@@ -45,7 +45,7 @@ bool publishHaEntity(HaEntity entityId, bool remove) {
         number->commandTopic = number->stateTopic + "/set";
         number->category = HA::Category::CONFIG;
         number->mode = HA::NumberMode::BOX;
-        number->min = 0;
+        number->min = 0.05f;
         number->max = 15;
         number->step = 0.01f;
         number->icon = "mdi:altimeter";
