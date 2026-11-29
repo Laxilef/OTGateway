@@ -1,8 +1,6 @@
 #pragma once
 
-#include <Arduino.h>
 #include <errno.h>
-#include <esp_log.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +11,9 @@
 #include <optional>
 #include <string>
 #include <string_view>
+
+#include <Arduino.h>
+#include <esp_log.h>
 
 #include "macros.h"
 #include "utils.h"
@@ -103,7 +104,7 @@ public:
 
   typedef struct {
     bool enabled = false;
-    char name[33];
+    char name[33] = {};
     char slug[33] = {};
     Purpose purpose = Purpose::NOT_CONFIGURED;
     Type type = Type::NOT_CONFIGURED;
