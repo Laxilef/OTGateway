@@ -962,7 +962,7 @@ static void restApi() {
     // Validate payload length
     const auto& text = parameter->value();
     const auto payload = trimPayload(std::string_view(text.c_str(), text.length()));
-    if (payload.size() >= 17) {
+    if (payload.size() >= 32) {
       return request->send(400);
     }
 

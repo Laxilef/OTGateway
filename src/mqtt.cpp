@@ -1285,6 +1285,13 @@ static void subscribe() {
 
     mqttClient->publish(topic.c_str(), {}, true);
     const auto payload = trimPayload(message);
+    if (payload.size() >= 32) {
+      ESP_LOGW(
+        L_MQTT_MSG, "Unsupported or invalid setting command: '%.*s'",
+        static_cast<int>(payload.size()), payload.data()
+      );
+      return;
+    }
 
     SettingResult result;
     if (payload == S_TRUE || payload == S_FALSE) {
@@ -1298,7 +1305,10 @@ static void subscribe() {
     }
 
     if (!result.accepted) {
-      ESP_LOGW(L_MQTT_MSG, "Unsupported or invalid setting command");
+      ESP_LOGW(
+        L_MQTT_MSG, "Unsupported or invalid setting command: '%.*s'",
+        static_cast<int>(payload.size()), payload.empty() ? "" : payload.data()
+      );
       if (!result.changed) {
         return;
       }
@@ -1352,9 +1362,21 @@ static void subscribe() {
 
     mqttClient->publish(topic.c_str(), {}, true);
 
-    const auto parsed = parseNumber(trimPayload(message));
+    const auto payload = trimPayload(message);
+    if (payload.size() >= 32) {
+      ESP_LOGW(
+        L_MQTT_MSG, "Invalid manual sensor value: '%.*s'",
+        static_cast<int>(payload.size()), payload.data()
+      );
+      return;
+    }
+
+    const auto parsed = parseNumber(payload);
     if (!parsed) {
-      ESP_LOGW(L_MQTT_MSG, "Invalid manual sensor value");
+      ESP_LOGW(
+        L_MQTT_MSG, "Invalid manual sensor value: '%.*s'",
+        static_cast<int>(payload.size()), payload.empty() ? "" : payload.data()
+      );
       return;
     }
 

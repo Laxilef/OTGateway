@@ -51,15 +51,16 @@ inline std::optional<float> parseNumber(const char* text, size_t length) {
   return parsed;
 }
 
-inline std::optional<float> parseNumber(std::string_view payload, uint8_t bufferSize = 17) {
-  if (payload.empty() || bufferSize < 2) {
+inline std::optional<float> parseNumber(std::string_view payload) {
+  if (payload.empty()) {
     return std::nullopt;
   }
 
-  // Long input is intentionally truncated to leave room for the terminating NUL.
-  payload = payload.substr(0, bufferSize - 1);
+  if (payload.back() == '\0') {
+    return parseNumber(payload.data(), payload.size() - 1);
+  }
 
-  char buffer[bufferSize];
+  char buffer[payload.size() + 1];
   memcpy(buffer, payload.data(), payload.size());
   buffer[payload.size()] = '\0';
 
