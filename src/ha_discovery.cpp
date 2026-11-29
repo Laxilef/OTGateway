@@ -64,7 +64,7 @@ bool publishHaEntity(HaEntity entityId, bool remove) {
         number->mode = HA::NumberMode::BOX;
         number->min = 1.5f;
         number->max = 10;
-        number->step = 0.01f;
+        number->step = 0.001f;
         number->icon = "mdi:multiplication-box";
         number->enabledByDefault = false;
       }
@@ -144,7 +144,7 @@ bool publishHaEntity(HaEntity entityId, bool remove) {
         number->commandTopic = number->stateTopic + "/set";
         number->category = HA::Category::CONFIG;
         number->mode = HA::NumberMode::BOX;
-        number->min = 0.001f;
+        number->min = 0;
         number->max = 1000;
         number->step = 0.001f;
         number->icon = "mdi:alpha-p-circle-outline";
