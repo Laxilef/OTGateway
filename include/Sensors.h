@@ -1,6 +1,7 @@
 #pragma once
 
 #include <errno.h>
+#include <esp_log.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,8 +14,6 @@
 #include <string_view>
 
 #include <Arduino.h>
-#include <esp_log.h>
-
 #include "macros.h"
 #include "utils.h"
 #include "strings_shared.h"
