@@ -78,6 +78,13 @@ enum HaEntity : uint8_t {
   HA_ENTITY_COUNT
 };
 
+enum class RequestInterface : uint8_t {
+  UNKNOWN,
+  AP,
+  STA,
+  ETH
+};
+
 enum class NetworkEvent : uint8_t {
   CONNECTED,
   DISCONNECTED,
