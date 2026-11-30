@@ -1276,7 +1276,7 @@ static void subscribe() {
 
     mqttClient->publish(topic.c_str(), {}, true);
     const auto payload = trimPayload(message);
-    if (payload.size() >= 32) {
+    if (payload.size() > 32) {
       ESP_LOGW(
         L_MQTT_MSG, "Unsupported or invalid setting command: '%.*s'",
         static_cast<int>(payload.size()), payload.data()
@@ -1354,7 +1354,7 @@ static void subscribe() {
     mqttClient->publish(topic.c_str(), {}, true);
 
     const auto payload = trimPayload(message);
-    if (payload.size() >= 32) {
+    if (payload.size() > 32) {
       ESP_LOGW(
         L_MQTT_MSG, "Invalid manual sensor value: '%.*s'",
         static_cast<int>(payload.size()), payload.data()
