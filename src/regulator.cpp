@@ -47,7 +47,7 @@ static Task equithermTask("Equitherm", Task::Type::ONCE, [](void*) {
 
   etResult = constrain(etResult, settings.heating.minTemp, settings.heating.maxTemp);
 
-  if (isFloatDifferent(equithermResult, etResult, 0.09f)) {
+  if (isFloatDifferent(equithermResult, etResult, 0.05f)) {
     equithermResult = etResult;
     ESP_LOGI(L_REGULATOR_EQUITHERM, "New result: %.2f", etResult);
   }
