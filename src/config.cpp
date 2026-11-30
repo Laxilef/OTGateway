@@ -1289,7 +1289,7 @@ SettingResult fromJson(JsonVariantConst src, MqttSettings& dst) {
     const JsonString value = src[S_PREFIX].as<JsonString>();
 
     if (strlen(value.c_str()) == value.size()) {
-      if (value.size() && value.size() < sizeof(dst.prefix)) {
+      if (value.size() && value.size() < sizeof(dst.prefix) && strpbrk(value.c_str(), "+#") == nullptr) {
         result.accepted = true;
         if (strcmp(value.c_str(), dst.prefix) != 0) {
           strcpy(dst.prefix, value.c_str());
