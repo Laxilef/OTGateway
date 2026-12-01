@@ -33,6 +33,9 @@ def no_exception_link_flags(sdk_directory):
 
 def configure_after_build_sdk_flags(build_env, frameworks):
   result = build_frameworks(frameworks)
+  # CMake already supplies the linker scripts and flags for the intermediate SDK image.
+  if build_env.get("ARDUINO_LIB_COMPILE_FLAG") == "Build":
+    return result
 
   # SDK environments are already cloned; project libraries are configured later.
   flags = build_env.GetProjectOption("custom_app_flags", "")
