@@ -70,7 +70,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           key: ${{ runner.os }}-cpplint
           path: ~/.cache/pip
