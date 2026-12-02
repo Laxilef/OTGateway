@@ -36,15 +36,26 @@ jobs:
     outputs:
       envs: ${{ steps.envs.outputs.envs }}
       env_titles: ${{ steps.envs.outputs.env_titles }}
+      release_branch: ${{ steps.release_branch.outputs.branch }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          # A new tag needs branch history to determine whether its commit is on master.
+          fetch-depth: ${{ startsWith(github.ref, 'refs/tags/v') && github.event.created && '0' || '1' }}
 
       - name: Python
         uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Check tagged commit on master
+        id: release_branch
+        if: github.event_name == 'push' && github.event.created && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          branch=$(git branch --remotes --contains HEAD --list origin/master --format='%(refname:short)')
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
 
       - name: Install PlatformIO Core
         run: |
@@ -105,6 +116,17 @@ jobs:
           pip install --upgrade platformio
           pip install --upgrade intelhex
 
+      - name: Set firmware version from tag
+        if: startsWith(github.ref, 'refs/tags/v') && !github.event.deleted
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [[ ! $version =~ ^[0-9][a-zA-Z0-9.+-]*$ ]]; then
+            echo "::error::Expected a version tag such as v2.0.0 or v2.0.0-rc.1."
+            exit 1
+          fi
+          sed -i -E "s/^custom_version[[:blank:]]*=.*/custom_version = $version/" platformio.ini
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+
       - name: Full clean
         run: |
           pio run -e ${{ matrix.env }} -t fullclean
@@ -114,6 +136,26 @@ jobs:
           PIOENV: ${{ matrix.env }}
         run: |
           pio run -e ${{ matrix.env }}
+
+      - name: Check release files
+        if: env.RELEASE_VERSION != ''
+        working-directory: build
+        env:
+          BOARD: ${{ matrix.env }}
+        run: |
+          files=(
+            "firmware_${BOARD}_${RELEASE_VERSION}.bin"
+            "firmware_${BOARD}_${RELEASE_VERSION}.factory.bin"
+            "firmware_${BOARD}_${RELEASE_VERSION}.elf"
+            "filesystem_${BOARD}_${RELEASE_VERSION}.bin"
+          )
+
+          for file in "${files[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Release file missing or empty: $file"
+              exit 1
+            fi
+          done
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
@@ -125,12 +167,14 @@ jobs:
             build/*.elf
 
   release:
-    name: Release Unstable
+    name: Release
     runs-on: ubuntu-latest
     needs: [prepare, build]
+    if: >-
+      github.repository_owner == 'Laxilef' && github.event_name == 'push' &&
+      (github.ref == 'refs/heads/dev' || needs.prepare.outputs.release_branch == 'origin/master')
     permissions:
       contents: write
-    if: ${{ github.repository_owner == 'Laxilef' && github.ref == 'refs/heads/dev' }}
 
     steps:
       - name: Checkout
@@ -139,6 +183,7 @@ jobs:
           fetch-depth: 0
 
       - name: Move unstable tag
+        if: github.ref == 'refs/heads/dev'
         run: |
           git fetch --tags
           git tag -f unstable
@@ -157,6 +202,7 @@ jobs:
         run: python3 tools/generate_webflasher.py --envs "$ENVS" --titles "$ENV_TITLES"
 
       - name: Delete old release assets
+        if: github.ref == 'refs/heads/dev'
         uses: mknejp/delete-release-assets@v1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -169,12 +215,14 @@ jobs:
             webflasher.json
 
       - name: Clear release body
+        if: github.ref == 'refs/heads/dev'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release edit unstable --notes ""
 
       - name: Publish Unstable release
+        if: github.ref == 'refs/heads/dev'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: unstable
@@ -183,6 +231,21 @@ jobs:
           prerelease: true
           make_latest: false
           generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            artifacts/*.bin
+            artifacts/*.elf
+            artifacts/webflasher.json
+
+      - name: Publish new release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             artifacts/*.bin
             artifacts/*.elf
