@@ -190,7 +190,7 @@ jobs:
           git push origin refs/tags/unstable --force
 
       - name: Download artifacts
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
