@@ -1,14 +1,15 @@
 .pio
+.dummy
 .vscode
 .PVS-Studio
 build/*
 data/*
 managed_components/*
 node_modules/*
+agent-notes/*
 secrets.ini
 package-lock.json
 *.lock
 sdkconfig.*
 CMakeLists.txt
-!sdkconfig.defaults
 !.gitkeep

@@ -8,15 +8,21 @@
       "issues": "问题与反馈",
       "releases": "发行版"
     },
-    "dbm": "dBm",
-    "kw": "kW",
-    "time": {
+    "units": {
       "days": "天",
       "hours": "小时",
       "min": "分",
-      "sec": "秒"
+      "sec": "秒",
+      "dbm": "dBm",
+      "mhz": "MHz",
+      "kw": "kW",
+      "rpm": "RPM",
+      "ppm": "ppm",
+      "byte": "byte",
+      "mbyte": "MB",
+      "liter": "升",
+      "gallon": "加仑"
     },
-
     "button": {
       "upgrade": "固件升级",
       "restart": "重启",
@@ -31,26 +37,25 @@
       "success": "成功",
       "error": "错误"
     },
-
     "index": {
       "title": "OpenTherm Gateway",
-
       "section": {
         "network": "网络",
         "system": "系统"
       },
-
       "system": {
         "build": {
           "title": "Build",
           "version": "固件版本",
+          "commit": "Commit",
           "date": "日期",
           "core": "内核版本",
           "sdk": "SDK"
         },
         "uptime": "运行时间",
         "memory": {
-          "title": "可用内存",
+          "heap": "内存 (heap)",
+          "psram": "内存 (PSRAM)",
           "maxFreeBlock": "max free block",
           "min": "min"
         },
@@ -61,32 +66,28 @@
           "freq": "频率"
         },
         "flash": {
-          "size": "闪存容量",
-          "realSize": "实际容量"
+          "size": "闪存容量"
         },
-        "lastResetReason": "上次重置原因"
+        "lastResetReason": "上次重置原因",
+        "coreDump": "内存转储"
       }
     },
-
     "dashboard": {
       "name": "仪表盘",
       "title": "仪表盘 - OpenTherm Gateway",
-
       "section": {
         "control": "调节",
         "states": "状态",
         "sensors": "传感器",
         "diag": "OpenTherm 诊断"
       },
-
       "thermostat": {
         "heating": "供暖",
         "dhw": "生活热水",
-        "temp.current": "当前温度",
+        "currentTemp": "当前温度",
         "enable": "启用",
         "turbo": "Turbo 模式"
       },
-
       "notify": {
         "fault": {
           "title": "锅炉报警状态已激活!",
@@ -98,7 +99,6 @@
         },
         "reset": "点击复位"
       },
-
       "states": {
         "mNetworkConnected": "网络连接状态",
         "mMqttConnected": "MQTT服务器连接状态",
@@ -106,7 +106,6 @@
         "mExtPumpState": "外置循环泵",
         "mCascadeControlInput": "Cascade 控制 (input)",
         "mCascadeControlOutput": "Cascade 控制 (output)",
-
         "sConnected": "OpenTherm 通讯状态",
         "sFlame": "火焰",
         "sCoolingActive": "制冷",
@@ -115,10 +114,10 @@
         "sFaultCode": "报警代码",
         "sDiagActive": "诊断状态",
         "sDiagCode": "诊断代码",
-        
         "mHeatEnabled": "供暖功能已启用",
         "mHeatBlocking": "供暖",
         "mHeatOverheat": "供暖超热保护",
+        "mHeatFreezing": "防冻保护",
         "sHeatActive": "供暖激活状态",
         "mHeatSetpointTemp": "供暖供水设定温度",
         "mHeatTargetTemp": "供暖供水目标温度",
@@ -126,7 +125,6 @@
         "mHeatRetTemp": "供暖回水温度",
         "mHeatIndoorTemp": "供暖，室内温度",
         "mHeatOutdoorTemp": "供暖，室外温度",
-
         "mDhwEnabled": "生活热水功能已启用",
         "mDhwOverheat": "生活热水超热保护",
         "sDhwActive": "生活热水激活",
@@ -134,7 +132,6 @@
         "mDhwCurrTemp": "生活热水当前出水温度",
         "mDhwRetTemp": "生活热水回水温度"
       },
-
       "sensors": {
         "values": {
           "temp": "温度",
@@ -144,28 +141,30 @@
         }
       }
     },
-
     "network": {
       "title": "网络 - OpenTherm Gateway",
       "name": "网络设置",
-
+      "type": {
+        "title": "连接方式",
+        "wifi": "Wi-Fi",
+        "ethernet": "Ethernet"
+      },
       "section": {
         "static": "静态设置",
         "ethernet": "以太网",
+        "wifi": "Wi-Fi",
         "availableNetworks": "可用网络",
         "staSettings": "WiFi 设置",
         "apSettings": "AP 设置"
       },
-
       "scan": {
         "pos": "#",
         "info": "Info",
-        "unavailable": "请启用 WiFi 以扫描网络"
+        "unavailable": "仅在 Wi-Fi 模式下可扫描网络。"
       },
 
       "ethernet": {
-        "enable": "启用以太网",
-        "notConfigured": "填写全部六个 GPIO 引脚后才能启用以太网。",
+        "notConfigured": "配置全部六个 GPIO 引脚以使用以太网。",
         "clk": "SPI 时钟 GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
@@ -174,7 +173,6 @@
         "rst": "复位 GPIO",
         "note": "W5500 SPI 接线"
       },
-
       "wifi": {
         "ssid": "SSID",
         "password": "密码",
@@ -182,7 +180,6 @@
         "signal": "信号强度",
         "connected": "已连接"
       },
-
       "params": {
         "hostname": "Hostname",
         "dhcp": "自动 (DHCP)",
@@ -199,16 +196,15 @@
           "none": "无"
         }
       },
-
       "sta": {
-        "channel.note": "自动选择设置为0"
+        "channel": {
+          "note": "自动选择设置为0"
+        }
       }
     },
-
     "sensors": {
       "title": "传感器设置 - OpenTherm Gateway",
       "name": "传感器设置",
-
       "enabled": "启用",
       "sensorName": {
         "title": "传感器名称",
@@ -265,10 +261,11 @@
         "otHeatingPumpHours": "OpenTherm, number of pump operating hours (heating)",
         "otDhwPumpHours": "OpenTherm, number of pump operating hours (DHW)",
         "otCoolingHours": "OpenTherm, number of cooling hours",
-        
         "ntcTemp": "NTC 传感器",
         "dallasTemp": "DALLAS 传感器",
         "bluetooth": "BLE 传感器",
+        "dht11": "DHT11 传感器",
+        "dht22": "DHT22 传感器",
         "heatSetpointTemp": "Heating, setpoint temp",
         "manual": "通过 MQTT/API 手动配置",
         "notConfigured": "未配置"
@@ -295,11 +292,9 @@
         }
       }
     },
-
     "settings": {
       "title": "设置 - OpenTherm Gateway",
       "name": "设置",
-
       "section": {
         "portal": "Portal 设置",
         "system": "系统设置",
@@ -314,15 +309,18 @@
         "extPump": "外置循环泵设置",
         "cascadeControl": "Cascade 级联控制设置"
       },
-
       "enable": "启用",
       "note": {
         "restart": "更改这些设置后，必须重启设备以使变更生效",
         "blankNotUse": "空白 - 未使用",
         "bleDevice": "BLE设备仅支持搭载BLE功能的特定ESP32开发板使用!"
       },
-
       "temp": {
+        "min": "最低温度",
+        "max": "最高温度"
+      },
+      "avgType": {
+        "mean": "平均温度",
         "min": "最低温度",
         "max": "最高温度"
       },
@@ -351,14 +349,12 @@
           "note": "强制开启加热的阈值"
         }
       },
-
       "portal": {
         "login": "登录",
         "password": "密码",
         "auth": "需身份验证",
         "mdns": "使用 mDNS"
       },
-
       "system": {
         "unit": "单位",
         "metric": "公制 <small>(摄氏度、升、巴)</small>",
@@ -369,12 +365,8 @@
           "enable": "启用串口",
           "baud": "串口波特率"
         },
-        "telnet": {
-          "enable": "启用 Telnet",
-          "port": {
-            "title": "Telnet 端口",
-            "note": "默认值：23"
-          }
+        "webSerial": {
+          "enable": "启用 WebSerial"
         },
         "ntp": {
           "server": "NTP服务器",
@@ -382,31 +374,30 @@
           "timezonePresets": "选择预设配置..."
         }
       },
-
       "heating": {
         "hyst": {
           "title": "滞回",
           "desc": "滞回有助于维持设定的室内温度（在使用«Equitherm»和/或«PID»时）。强制禁用加热当<code>current indoor > target + value</code>，启用加热当<code>current indoor < (target - value)</code>。",
-          "value": "值 <small>(以度为单位)</small>",
-          "action": {
-            "title": "行动",
-            "disableHeating": "禁用加热",
-            "set0target": "设置空目标"
-          }
+          "value": "值 <small>(以度为单位)</small>"
         },
-        "turboFactor": "Turbo 模式系数"
+        "turboFactor": "Turbo 模式系数",
+        "indoorTempAvgType": {
+          "title": "室内温度平均类型",
+          "desc": "使用两个或更多室内温度传感器时可能有用（使用 «Equitherm» 和/或 «PID» 时）。"
+        },
+        "outdoorTempAvgType": {
+          "title": "室外温度平均类型",
+          "desc": "使用两个或更多室外温度传感器时可能有用（使用 «Equitherm» 时）。"
+        }
       },
-
       "emergency": {
-        "desc": "紧急模式会在以下情况自动激活（当PID或气候补偿无法计算热媒设定值时）：<br />启用气候补偿但室外温度传感器断开连接；<br />启用PID或 OpenTherm 选项中启用<i>原生供暖控制</i>但室内温度传感器断开连接。<br /><b>注意：</b> 网络故障或MQTT 服务器连接故障时，类型为<i>通过MQTT/API手动控制<i>的传感器将显示为断开连接状态。",
-        
+        "desc": "紧急模式会在以下情况自动激活（当PID或气候补偿无法计算热媒设定值时）：<br />启用气候补偿但室外温度传感器断开连接；<br />启用PID或 OpenTherm 选项中启用<i>原生供暖控制</i>但室内温度传感器断开连接。<br /><b>注意：</b> 网络故障或MQTT 服务器连接故障时，类型为<i>通过MQTT/API手动控制</i>的传感器将显示为断开连接状态。",
         "target": {
-          "title": "目标温度",
-          "note": "<b>重要提示：</b> 若启用OpenTherm选项 <i>«原生供暖控制»</i>，此处设定值为<u>目标室内温度</u>；<br />其他所有情况下，此处设定值为 <u>目标热媒出水温度</u>."
+          "title": "目标温度"
         },
-        "treshold": "阈值时间 <small>(秒)</small>"
+        "thresholdTime": "状态变化延时 <small>(秒)</small>",
+        "note": "<b>重要提示：</b> 若启用OpenTherm选项 <i>«原生供暖控制»</i>，此处设定值为<u>目标室内温度</u>；<br />其他所有情况下，此处设定值为 <u>目标热媒出水温度</u>."
       },
-
       "equitherm": {
         "slope": {
           "title": "斜率",
@@ -430,7 +421,6 @@
           "outdoorTemp": "室外温度"
         }
       },
-
       "pid": {
         "p": "P 系数",
         "i": "I 系数",
@@ -450,8 +440,17 @@
           "thresholdLow": "Threshold low"
         }
       },
-
       "ot": {
+        "disablingAction": {
+          "title": "回路关闭方式",
+          "desc": "无论因何原因关闭回路，包括过热，均采用所选的关闭方式。<br />某些锅炉会在关闭回路时停止循环泵，此时可尝试将目标温度设为 <b>0</b>，以使循环泵的延时运转功能正常工作。",
+          "heating": "采暖回路",
+          "dhw": "生活热水回路",
+          "ch2": "回路 2",
+          "off": "仅关闭回路",
+          "zeroSetpoint": "将目标温度设为 <b>0</b>",
+          "offAndZeroSetpoint": "关闭回路并将目标温度设为 <b>0</b>"
+        },
         "advanced": "高级设置",
         "inGpio": "In GPIO",
         "outGpio": "Out GPIO",
@@ -464,9 +463,8 @@
         },
         "maxPower": {
           "title": "最大锅炉功率 <small>(kW)</small>",
-          "note": "<b>0</b> - 自动检测，通常在锅炉参数设置中的\"最大有效热输出\"。 "
+          "note": "<b>0</b> - 自动检测，通常在锅炉参数设置中的\"最大有效热输出\"。"
         },
-
         "options": {
           "title": "选项（附加设置）",
           "desc": "附加设置选项可调整锅炉的运行逻辑。由于协议未完整记录所有选项，同一选项在不同锅炉上可能产生不同效果。<br /><b>注意：</b>若系统运行正常，无需修改设置。",
@@ -488,23 +486,27 @@
           "immergasFix": "针对Immergas锅炉的兼容性修复",
           "alwaysSendIndoorTemp": "向锅炉发送当前室内温度"
         },
-
         "nativeOTC": {
           "title": "原生热载体温度计算模式",
           "note": "仅在锅炉处于 OTC 模式时<u>才</u>工作：需要并接受目标室内温度，并基于内置曲线模式自行调节热载体温度。与 PID 和 Equitherm 不兼容。"
         }
       },
-
       "mqtt": {
-        "homeAssistantDiscovery": "Home Assistant 自动发现",
+        "haDiscovery": "HomeAssistant 自动发现",
+        "haDiscoveryPrefix": "HomeAssistant 自动发现前缀",
         "server": "服务器地址",
         "port": "端口",
         "user": "用户名",
         "password": "密码",
-        "prefix": "Prefix 前缀",
-        "interval": "发布间隔 <small>(秒)</small>"
+        "prefix": {
+          "title": "设备前缀",
+          "note": "设备 MQTT 主题的前缀，每台设备必须唯一"
+        },
+        "interval": {
+          "title": "发布间隔",
+          "note": "强制发布数值的周期，即使数值未发生变化也会发布（秒）"
+        }
       },
-
       "extPump": {
         "use": "使用外置循环泵",
         "gpio": "继电器 GPIO引脚",
@@ -513,21 +515,20 @@
         "antiStuckInterval": "防卡死间隔时间<small>(天)</small>",
         "antiStuckTime": "防卡死运行时长<small>(分钟)</small>"
       },
-
       "cascadeControl": {
         "input": {
           "desc": "仅当另一台锅炉发生故障时启用本锅炉加热。另一台锅炉的控制器需在故障发生时切换GPIO输入状态以触发本功能。",
           "enable": "启用 input",
           "gpio": "GPIO",
           "invertState": "切换 GPIO 状态",
-          "thresholdTime": "状态变化阈值时间<small>(秒)</small>"
+          "thresholdTime": "状态变化延时 <small>(秒)</small>"
         },
         "output": {
           "desc": "可通过<u>继电器</u>控制另一台锅炉的启停。",
           "enable": "启用 output",
           "gpio": "GPIO",
           "invertState": "切换 GPIO 状态",
-          "thresholdTime": "状态变化阈值时间 <small>(秒)</small>",
+          "thresholdTime": "状态变化延时 <small>(秒)</small>",
           "events": {
             "desc": "事件",
             "onFault": "当故障状态激活时",
@@ -537,23 +538,49 @@
         }
       }
     },
-
+    "logs": {
+      "title": "日志 - OpenTherm Gateway",
+      "name": "日志",
+      "desc": "实时设备日志。",
+      "status": {
+        "connecting": "正在连接...",
+        "connected": "已连接",
+        "disconnected": "已断开连接"
+      },
+      "autoscroll": "自动滚动",
+      "limitHistory": "最多保留 1000 条日志",
+      "historyNote": "不限制历史记录会占用更多浏览器内存。下载包含所有保留的日志，包括被筛选器隐藏的日志。",
+      "filter": "筛选",
+      "search": {
+        "title": "搜索",
+        "previous": "上一个",
+        "next": "下一个"
+      },
+      "level": {
+        "note": "此级别适用于设备日志（Serial 和 WebSerial）。下方的筛选器仅影响显示。",
+        "loadError": "无法加载日志级别，请重试。",
+        "saveError": "无法保存日志级别，请检查连接后重试。"
+      },
+      "clear": "清空",
+      "download": "下载日志"
+    },
     "upgrade": {
       "title": "固件升级 - OpenTherm Gateway",
       "name": "固件升级",
-
       "section": {
-        "backupAndRestore": "备份与恢复",
-        "backupAndRestore.desc": "本功能支持备份和恢复全部设置",
-        "upgrade": "升级",
-        "upgrade.desc": "本模块支持升级设备的固件与系统文件。<br />可从以下地址下载最新版本 <a href=\"https://github.com/Laxilef/OTGateway/releases\" target=\"_blank\">Releases page</a> 。" 
+        "backupAndRestore": {
+          "title": "备份与恢复",
+          "desc": "本功能支持备份和恢复全部设置"
+        },
+        "upgrade": {
+          "title": "升级",
+          "desc": "本模块支持升级设备的固件与系统文件。<br />可从以下地址下载最新版本 <a href=\"https://github.com/Laxilef/OTGateway/releases\" target=\"_blank\">Releases page</a> 。"
+        }
       },
-
       "note": {
         "disclaimer1": "升级系统文件成功后，所有设置将恢复为默认值！升级前请务必备份配置。",
         "disclaimer2": "升级成功后，设备将在15秒后自动重启。"
       },
-
       "settingsFile": "设置文件",
       "fw": "Firmware",
       "fs": "Filesystem"

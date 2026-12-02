@@ -8,15 +8,21 @@
       "issues": "Issues & questions",
       "releases": "Releases"
     },
-    "dbm": "dBm",
-    "kw": "kW",
-    "time": {
+    "units": {
       "days": "d.",
       "hours": "h.",
       "min": "min.",
-      "sec": "sec."
+      "sec": "sec.",
+      "dbm": "dBm",
+      "mhz": "MHz",
+      "kw": "kW",
+      "rpm": "RPM",
+      "ppm": "ppm",
+      "byte": "byte",
+      "mbyte": "MB",
+      "liter": "L",
+      "gallon": "gal"
     },
-
     "button": {
       "upgrade": "Upgrade",
       "restart": "Restart",
@@ -31,26 +37,25 @@
       "success": "Success",
       "error": "Error"
     },
-
     "index": {
       "title": "OpenTherm Gateway",
-
       "section": {
         "network": "Network",
         "system": "System"
       },
-
       "system": {
         "build": {
           "title": "Build",
           "version": "Version",
+          "commit": "Commit",
           "date": "Date",
           "core": "Core",
           "sdk": "SDK"
         },
         "uptime": "Uptime",
         "memory": {
-          "title": "Free memory",
+          "heap": "Memory (heap)",
+          "psram": "Memory (PSRAM)",
           "maxFreeBlock": "max free block",
           "min": "min"
         },
@@ -61,32 +66,28 @@
           "freq": "frequency"
         },
         "flash": {
-          "size": "Flash size",
-          "realSize": "real size"
+          "size": "Flash size"
         },
-        "lastResetReason": "Last reset reason"
+        "lastResetReason": "Last reset reason",
+        "coreDump": "Core dump"
       }
     },
-
     "dashboard": {
       "name": "Dashboard",
       "title": "Dashboard - OpenTherm Gateway",
-
       "section": {
         "control": "Control",
         "states": "States",
         "sensors": "Sensors",
         "diag": "OpenTherm diagnostic"
       },
-
       "thermostat": {
         "heating": "Heating",
         "dhw": "DHW",
-        "temp.current": "Current",
+        "currentTemp": "Current",
         "enable": "Enable",
         "turbo": "Turbo mode"
       },
-
       "notify": {
         "fault": {
           "title": "Boiler Fault state is active!",
@@ -98,7 +99,6 @@
         },
         "reset": "Try reset"
       },
-
       "states": {
         "mNetworkConnected": "Network connection",
         "mMqttConnected": "MQTT connection",
@@ -106,7 +106,6 @@
         "mExtPumpState": "External pump",
         "mCascadeControlInput": "Cascade control (input)",
         "mCascadeControlOutput": "Cascade control (output)",
-
         "sConnected": "OpenTherm connection",
         "sFlame": "Flame",
         "sCoolingActive": "Cooling",
@@ -115,7 +114,6 @@
         "sFaultCode": "Fault code",
         "sDiagActive": "Diagnostic",
         "sDiagCode": "Diagnostic code",
-        
         "mHeatEnabled": "Heating enabled",
         "mHeatBlocking": "Heating blocked",
         "mHeatOverheat": "Heating overheat",
@@ -127,7 +125,6 @@
         "mHeatRetTemp": "Heating return temp",
         "mHeatIndoorTemp": "Heating, indoor temp",
         "mHeatOutdoorTemp": "Heating, outdoor temp",
-
         "mDhwEnabled": "DHW enabled",
         "mDhwOverheat": "DHW overheat",
         "sDhwActive": "DHW active",
@@ -135,7 +132,6 @@
         "mDhwCurrTemp": "DHW current temp",
         "mDhwRetTemp": "DHW return temp"
       },
-
       "sensors": {
         "values": {
           "temp": "Temperature",
@@ -145,28 +141,30 @@
         }
       }
     },
-
     "network": {
       "title": "Network - OpenTherm Gateway",
       "name": "Network settings",
-
+      "type": {
+        "title": "Connection method",
+        "wifi": "Wi-Fi",
+        "ethernet": "Ethernet"
+      },
       "section": {
         "static": "Static settings",
         "ethernet": "Ethernet",
+        "wifi": "Wi-Fi",
         "availableNetworks": "Available networks",
         "staSettings": "WiFi settings",
         "apSettings": "AP settings"
       },
-
       "scan": {
         "pos": "#",
         "info": "Info",
-        "unavailable": "Please enable WiFi to scan for networks"
+        "unavailable": "Network scanning is available only in Wi-Fi mode."
       },
 
       "ethernet": {
-        "enable": "Enable ethernet",
-        "notConfigured": "Fill in all six GPIO pins to enable ethernet.",
+        "notConfigured": "Configure all six GPIOs to use Ethernet.",
         "clk": "SPI clock GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
@@ -175,7 +173,6 @@
         "rst": "Reset GPIO",
         "note": "W5500 SPI wiring"
       },
-
       "wifi": {
         "ssid": "SSID",
         "password": "Password",
@@ -183,7 +180,6 @@
         "signal": "Signal",
         "connected": "Connected"
       },
-
       "params": {
         "hostname": "Hostname",
         "dhcp": "Use DHCP",
@@ -200,16 +196,15 @@
           "none": "None"
         }
       },
-
       "sta": {
-        "channel.note": "set 0 for auto select"
+        "channel": {
+          "note": "set 0 for auto select"
+        }
       }
     },
-
     "sensors": {
       "title": "Sensors settings - OpenTherm Gateway",
       "name": "Sensors settings",
-
       "enabled": "Enabled",
       "sensorName": {
         "title": "Sensor name",
@@ -266,10 +261,11 @@
         "otHeatingPumpHours": "OpenTherm, number of pump operating hours (heating)",
         "otDhwPumpHours": "OpenTherm, number of pump operating hours (DHW)",
         "otCoolingHours": "OpenTherm, number of cooling hours",
-        
         "ntcTemp": "NTC sensor",
         "dallasTemp": "DALLAS sensor",
         "bluetooth": "BLE sensor",
+        "dht11": "DHT11 sensor",
+        "dht22": "DHT22 sensor",
         "heatSetpointTemp": "Heating, setpoint temp",
         "manual": "Manual via MQTT/API",
         "notConfigured": "Not configured"
@@ -296,11 +292,9 @@
         }
       }
     },
-
     "settings": {
       "title": "Settings - OpenTherm Gateway",
       "name": "Settings",
-
       "section": {
         "portal": "Portal settings",
         "system": "System settings",
@@ -315,15 +309,18 @@
         "extPump": "External pump settings",
         "cascadeControl": "Cascade control settings"
       },
-
       "enable": "Enable",
       "note": {
         "restart": "After changing these settings, the device must be restarted for the changes to take effect.",
         "blankNotUse": "blank - not use",
         "bleDevice": "BLE device can be used <u>only</u> with some ESP32 boards with BLE support!"
       },
-
       "temp": {
+        "min": "Minimum temperature",
+        "max": "Maximum temperature"
+      },
+      "avgType": {
+        "mean": "Mean temperature",
         "min": "Minimum temperature",
         "max": "Maximum temperature"
       },
@@ -352,14 +349,12 @@
           "note": "Threshold when heating is forced to turn on"
         }
       },
-
       "portal": {
         "login": "Login",
         "password": "Password",
         "auth": "Require authentication",
         "mdns": "Use mDNS"
       },
-
       "system": {
         "unit": "Unit system",
         "metric": "Metric <small>(celsius, liters, bar)</small>",
@@ -370,12 +365,8 @@
           "enable": "Enabled Serial port",
           "baud": "Serial port baud rate"
         },
-        "telnet": {
-          "enable": "Enabled Telnet",
-          "port": {
-            "title": "Telnet port",
-            "note": "Default: 23"
-          }
+        "webSerial": {
+          "enable": "Enabled WebSerial"
         },
         "ntp": {
           "server": "NTP server",
@@ -383,31 +374,30 @@
           "timezonePresets": "Select preset..."
         }
       },
-
       "heating": {
         "hyst": {
           "title": "Hysteresis",
           "desc": "Hysteresis is useful for maintaining a set indoor temp (when using «Equitherm» and/or «PID»). Forces disable heating when <code>current indoor > target + value</code> and enable heating when <code>current indoor < (target - value)</code>.",
-          "value": "Value <small>(in degrees)</small>",
-          "action": {
-            "title": "Action",
-            "disableHeating": "Disable heating",
-            "set0target": "Set null target"
-          }
+          "value": "Value <small>(in degrees)</small>"
         },
-        "turboFactor": "Turbo mode coeff."
+        "turboFactor": "Turbo mode coeff.",
+        "indoorTempAvgType": {
+          "title": "Indoor temp. averaging type",
+          "desc": "May be useful when using two or more indoor temp. sensors (when using «Equitherm» and/or «PID»)."
+        },
+        "outdoorTempAvgType": {
+          "title": "Outdoor temp. averaging type",
+          "desc": "May be useful when using two or more outdoor temp. sensors (when using «Equitherm»)."
+        }
       },
-
       "emergency": {
         "desc": "Emergency mode is activated automatically when «PID» or «Equitherm» cannot calculate the heat carrier setpoint:<br />- if «Equitherm» is enabled and the outdoor temperature sensor is disconnected;<br />- if «PID» or OT option <i>«Native heating control»</i> is enabled and the indoor temperature sensor is disconnected.<br /><b>Note:</b> On network fault or MQTT fault, sensors with <i>«Manual via MQTT/API»</i> type will be in DISCONNECTED state.",
-        
         "target": {
-          "title": "Target temperature",
-          "note": "<b>Important:</b> <u>Target indoor temperature</u> if OT option <i>«Native heating control»</i> is enabled.<br />In all other cases, the <u>target heat carrier temperature</u>."
+          "title": "Target temperature"
         },
-        "treshold": "Treshold time <small>(sec)</small>"
+        "thresholdTime": "State change delay <small>(sec)</small>",
+        "note": "<b>Important:</b> <u>Target indoor temperature</u> if OT option <i>«Native heating control»</i> is enabled.<br />In all other cases, the <u>target heat carrier temperature</u>."
       },
-
       "equitherm": {
         "slope": {
           "title": "Slope",
@@ -431,7 +421,6 @@
           "outdoorTemp": "Outdoor temperature"
         }
       },
-
       "pid": {
         "p": "P factor",
         "i": "I factor",
@@ -451,8 +440,17 @@
           "thresholdLow": "Threshold low"
         }
       },
-
       "ot": {
+        "disablingAction": {
+          "title": "Circuit disabling action",
+          "desc": "The selected action applies whenever the circuit is disabled, including overheating.<br />Some boilers stop the circulation pump when the circuit is disabled. In this case, you can try setting the target temperature to <b>0</b> so that the pump overrun works correctly.",
+          "heating": "Heating circuit",
+          "dhw": "DHW circuit",
+          "ch2": "Circuit 2",
+          "off": "Disable circuit only",
+          "zeroSetpoint": "Set the target temperature to <b>0</b>",
+          "offAndZeroSetpoint": "Disable circuit and set the target temperature to <b>0</b>"
+        },
         "advanced": "Advanced Settings",
         "inGpio": "In GPIO",
         "outGpio": "Out GPIO",
@@ -467,7 +465,6 @@
           "title": "Max boiler power <small>(kW)</small>",
           "note": "<b>0</b> - try detect automatically. Typically found in the boiler specification as \"maximum useful heat output\"."
         },
-
         "options": {
           "title": "Options (additional settings)",
           "desc": "Options can change the logic of the boiler. Not all options are documented in the protocol, so the same option can have different effects on different boilers.<br /><b>Note:</b> There is no need to change anything if everything works well.",
@@ -489,23 +486,27 @@
           "immergasFix": "Fix for Immergas boilers",
           "alwaysSendIndoorTemp": "Send current indoor temp to boiler"
         },
-
         "nativeOTC": {
           "title": "Native OTC mode",
           "note": "Works <u>ONLY</u> if the boiler is in OTC mode: requires and accepts the target indoor temperature and self-regulates the heat carrier temperature based on the built-in curves mode. Incompatible with PID and Equitherm."
         }
       },
-
       "mqtt": {
-        "homeAssistantDiscovery": "Home Assistant Discovery",
+        "haDiscovery": "HomeAssistant Discovery",
+        "haDiscoveryPrefix": "HomeAssistant discovery prefix",
         "server": "Server",
         "port": "Port",
         "user": "User",
         "password": "Password",
-        "prefix": "Prefix",
-        "interval": "Publish interval <small>(sec)</small>"
+        "prefix": {
+          "title": "Device prefix",
+          "note": "MQTT topic prefix, unique to each device"
+        },
+        "interval": {
+          "title": "Publish interval",
+          "note": "Interval for forced publication of values, even when unchanged (in seconds)"
+        }
       },
-
       "extPump": {
         "use": "Use external pump",
         "gpio": "Relay GPIO",
@@ -514,21 +515,20 @@
         "antiStuckInterval": "Anti stuck interval <small>(days)</small>",
         "antiStuckTime": "Anti stuck time <small>(min)</small>"
       },
-
       "cascadeControl": {
         "input": {
           "desc": "Can be used to turn on the heating only if another boiler is faulty. The other boiler controller must change the state of the GPIO input in the event of a fault.",
           "enable": "Enabled input",
           "gpio": "GPIO",
           "invertState": "Invert GPIO state",
-          "thresholdTime": "State change threshold time <small>(sec)</small>"
+          "thresholdTime": "State change delay <small>(sec)</small>"
         },
         "output": {
           "desc": "Can be used to switch on another boiler <u>via relay</u>.",
           "enable": "Enabled output",
           "gpio": "GPIO",
           "invertState": "Invert GPIO state",
-          "thresholdTime": "State change threshold time <small>(sec)</small>",
+          "thresholdTime": "State change delay <small>(sec)</small>",
           "events": {
             "desc": "Events",
             "onFault": "If the fault state is active",
@@ -538,23 +538,49 @@
         }
       }
     },
-
+    "logs": {
+      "title": "Logs - OpenTherm Gateway",
+      "name": "Logs",
+      "desc": "Device logs in real time.",
+      "status": {
+        "connecting": "Connecting...",
+        "connected": "Connected",
+        "disconnected": "Disconnected"
+      },
+      "autoscroll": "Autoscroll",
+      "limitHistory": "Keep at most 1000 entries",
+      "historyNote": "Unlimited history uses more browser memory. Downloads include all retained entries, including those hidden by the filter.",
+      "filter": "Filter",
+      "search": {
+        "title": "Search",
+        "previous": "Previous",
+        "next": "Next"
+      },
+      "level": {
+        "note": "The level applies to device logging (Serial and WebSerial). The filter below only changes the display.",
+        "loadError": "Could not load the log level. Retry the request.",
+        "saveError": "Could not save the log level. Check the connection and try again."
+      },
+      "clear": "Clear",
+      "download": "Download logs"
+    },
     "upgrade": {
       "title": "Upgrade - OpenTherm Gateway",
       "name": "Upgrade",
-
       "section": {
-        "backupAndRestore": "Backup & restore",
-        "backupAndRestore.desc": "In this section you can save and restore a backup of ALL settings.",
-        "upgrade": "Upgrade",
-        "upgrade.desc": "In this section you can upgrade the firmware and filesystem of your device.<br />Latest releases can be downloaded from the <a href=\"https://github.com/Laxilef/OTGateway/releases\" target=\"_blank\">Releases page</a> of the project repository." 
+        "backupAndRestore": {
+          "title": "Backup & restore",
+          "desc": "In this section you can save and restore a backup of ALL settings."
+        },
+        "upgrade": {
+          "title": "Upgrade",
+          "desc": "In this section you can upgrade the firmware and filesystem of your device.<br />Latest releases can be downloaded from the <a href=\"https://github.com/Laxilef/OTGateway/releases\" target=\"_blank\">Releases page</a> of the project repository."
+        }
       },
-
       "note": {
         "disclaimer1": "After a successful upgrade the filesystem, ALL settings will be reset to default values! Save backup before upgrading.",
         "disclaimer2": "After a successful upgrade, the device will automatically reboot after 15 seconds."
       },
-
       "settingsFile": "Settings file",
       "fw": "Firmware",
       "fs": "Filesystem"

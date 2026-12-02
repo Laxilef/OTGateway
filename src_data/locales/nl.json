@@ -8,13 +8,20 @@
       "issues": "Problemen & vragen",
       "releases": "Releases"
     },
-    "dbm": "dBm",
-    "kw": "kW",
-    "time": {
+    "units": {
       "days": "d.",
       "hours": "u.",
       "min": "min.",
-      "sec": "sec."
+      "sec": "sec.",
+      "dbm": "dBm",
+      "mhz": "MHz",
+      "kw": "kW",
+      "rpm": "RPM",
+      "ppm": "ppm",
+      "byte": "byte",
+      "mbyte": "MB",
+      "liter": "L",
+      "gallon": "gal"
     },
     "button": {
       "upgrade": "Upgraden",
@@ -40,13 +47,15 @@
         "build": {
           "title": "Build",
           "version": "Versie",
+          "commit": "Commit",
           "date": "Datum",
           "core": "Core",
           "sdk": "SDK"
         },
         "uptime": "Uptime",
         "memory": {
-          "title": "Vrij geheugen",
+          "heap": "Geheugen (heap)",
+          "psram": "Geheugen (PSRAM)",
           "maxFreeBlock": "max. vrij blok",
           "min": "min"
         },
@@ -57,10 +66,10 @@
           "freq": "frequentie"
         },
         "flash": {
-          "size": "Flash-grootte",
-          "realSize": "werkelijke grootte"
+          "size": "Flash-grootte"
         },
-        "lastResetReason": "Reden laatste herstart"
+        "lastResetReason": "Reden laatste herstart",
+        "coreDump": "Geheugendump"
       }
     },
     "dashboard": {
@@ -75,7 +84,7 @@
       "thermostat": {
         "heating": "Verwarming",
         "dhw": "Warm water",
-        "temp.current": "Huidig",
+        "currentTemp": "Huidig",
         "enable": "Inschakelen",
         "turbo": "Turbomodus"
       },
@@ -108,6 +117,7 @@
         "mHeatEnabled": "Verwarming ingeschakeld",
         "mHeatBlocking": "Verwarming geblokkeerd",
         "mHeatOverheat": "Verwarming oververhit",
+        "mHeatFreezing": "Verwarming vorstbescherming",
         "sHeatActive": "Verwarming actief",
         "mHeatSetpointTemp": "Insteltemperatuur verwarming",
         "mHeatTargetTemp": "Doeltemperatuur verwarming",
@@ -134,9 +144,15 @@
     "network": {
       "title": "Netwerk - OpenTherm Gateway",
       "name": "Netwerkinstellingen",
+      "type": {
+        "title": "Verbindingsmethode",
+        "wifi": "Wi-Fi",
+        "ethernet": "Ethernet"
+      },
       "section": {
         "static": "Statische instellingen",
         "ethernet": "Ethernet",
+        "wifi": "Wi-Fi",
         "availableNetworks": "Beschikbare netwerken",
         "staSettings": "WiFi-instellingen",
         "apSettings": "AP-instellingen"
@@ -144,12 +160,11 @@
       "scan": {
         "pos": "#",
         "info": "Info",
-        "unavailable": "Schakel WiFi in om naar netwerken te zoeken"
+        "unavailable": "Netwerken zoeken is alleen beschikbaar in de Wi-Fi-modus."
       },
 
       "ethernet": {
-        "enable": "Ethernet inschakelen",
-        "notConfigured": "Vul alle zes GPIO-pinnen in om ethernet in te schakelen.",
+        "notConfigured": "Configureer alle zes GPIO's om Ethernet te gebruiken.",
         "clk": "SPI-klok GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
@@ -182,7 +197,9 @@
         }
       },
       "sta": {
-        "channel.note": "zet op 0 voor automatische selectie"
+        "channel": {
+          "note": "zet op 0 voor automatische selectie"
+        }
       }
     },
     "sensors": {
@@ -244,10 +261,11 @@
         "otHeatingPumpHours": "OpenTherm, aantal pompuren (verwarming)",
         "otDhwPumpHours": "OpenTherm, aantal pompuren (warm water)",
         "otCoolingHours": "OpenTherm, aantal cooling",
-
         "ntcTemp": "NTC-sensor",
         "dallasTemp": "DALLAS-sensor",
         "bluetooth": "BLE-sensor",
+        "dht11": "DHT11-sensor",
+        "dht22": "DHT22-sensor",
         "heatSetpointTemp": "Verwarming, insteltemperatuur",
         "manual": "Handmatig via MQTT/API",
         "notConfigured": "Niet geconfigureerd"
@@ -301,6 +319,11 @@
         "min": "Minimumtemperatuur",
         "max": "Maximumtemperatuur"
       },
+      "avgType": {
+        "mean": "Gemiddelde temperatuur",
+        "min": "Minimum temperatuur",
+        "max": "Maximum temperatuur"
+      },
       "maxModulation": "Max. modulatieniveau",
       "ohProtection": {
         "title": "Oververhittingsbeveiliging",
@@ -326,7 +349,6 @@
           "note": "Drempel wanneer de verwarming geforceerd wordt ingeschakeld"
         }
       },
-
       "portal": {
         "login": "Gebruikersnaam",
         "password": "Wachtwoord",
@@ -343,12 +365,8 @@
           "enable": "Seriële poort ingeschakeld",
           "baud": "Baudrate seriële poort"
         },
-        "telnet": {
-          "enable": "Telnet ingeschakeld",
-          "port": {
-            "title": "Telnet-poort",
-            "note": "Standaard: 23"
-          }
+        "webSerial": {
+          "enable": "WebSerial ingeschakeld"
         },
         "ntp": {
           "server": "NTP-server",
@@ -360,22 +378,25 @@
         "hyst": {
           "title": "Hysterese",
           "desc": "Hysterese is nuttig voor het handhaven van een ingestelde binnentemperatuur (bij gebruik van «Equitherm» en/of «PID»). Forceert uitschakelen van verwarming wanneer <code>current indoor > target + value</code> en inschakelen van verwarming wanneer <code>current indoor < (target - value)</code>.",
-          "value": "Waarde <small>(in graden)</small>",
-          "action": {
-            "title": "Actie",
-            "disableHeating": "Verwarming uitschakelen",
-            "set0target": "Stel null target in"
-          }
+          "value": "Waarde <small>(in graden)</small>"
         },
-        "turboFactor": "Turbomodus coëff."
+        "turboFactor": "Turbomodus coëff.",
+        "indoorTempAvgType": {
+          "title": "Binnentemperatuur gemiddelde type",
+          "desc": "Nuttig bij twee of meer binnentemperatuursensoren (bij gebruik van «Equitherm» en/of «PID»)."
+        },
+        "outdoorTempAvgType": {
+          "title": "Buitentemperatuur gemiddelde type",
+          "desc": "Nuttig bij twee of meer buitensensoren (bij gebruik van «Equitherm»)."
+        }
       },
       "emergency": {
         "desc": "Noodmodus wordt automatisch geactiveerd wanneer «PID» of «Equitherm» het instelpunt van de warmtedrager niet kan berekenen:<br />- als «Equitherm» is ingeschakeld en de buitentemperatuursensor is losgekoppeld;<br />- als «PID» of OT-optie <i>«Natuurlijke verwarmingsregeling»</i> is ingeschakeld en de binnentemperatuursensor is losgekoppeld.<br /><b>Let op:</b> Bij een netwerk- of MQTT-storing krijgen sensoren van het type <i>«Handmatig via MQTT/API»</i> de status ONVERBONDEN.",
         "target": {
-          "title": "Doeltemperatuur",
-          "note": "<b>Belangrijk:</b> <u>Doel binnentemperatuur</u> als OT-optie <i>«Natuurlijke verwarmingsregeling»</i> is ingeschakeld.<br />In alle andere gevallen, de <u>doel warmtedragertemperatuur</u>."
+          "title": "Doeltemperatuur"
         },
-        "treshold": "Drempeltijd <small>(sec)</small>"
+        "thresholdTime": "Vertraging bij statuswijziging <small>(sec)</small>",
+        "note": "<b>Belangrijk:</b> <u>Doel binnentemperatuur</u> als OT-optie <i>«Natuurlijke verwarmingsregeling»</i> is ingeschakeld.<br />In alle andere gevallen, de <u>doel warmtedragertemperatuur</u>."
       },
       "equitherm": {
         "slope": {
@@ -420,6 +441,16 @@
         }
       },
       "ot": {
+        "disablingAction": {
+          "title": "Actie bij uitschakelen van circuits",
+          "desc": "De gekozen actie geldt bij elke uitschakeling van het circuit, ook bij oververhitting.<br />Sommige ketels schakelen de circulatiepomp uit wanneer het circuit wordt uitgeschakeld. In dat geval kunt u proberen de doeltemperatuur op <b>0</b> in te stellen, zodat de pompnaloop correct werkt.",
+          "heating": "Verwarmingscircuit",
+          "dhw": "Warmtapwatercircuit",
+          "ch2": "Circuit 2",
+          "off": "Alleen het circuit uitschakelen",
+          "zeroSetpoint": "Doeltemperatuur op <b>0</b> instellen",
+          "offAndZeroSetpoint": "Circuit uitschakelen en doeltemperatuur op <b>0</b> instellen"
+        },
         "advanced": "Geavanceerde instellingen",
         "inGpio": "In GPIO",
         "outGpio": "Uit GPIO",
@@ -455,20 +486,26 @@
           "immergasFix": "Fix voor Immergas-ketels",
           "alwaysSendIndoorTemp": "Stuur huidige binnentemp naar ketel"
         },
-
         "nativeOTC": {
           "title": "Native warmtedrager temperatuur berekeningsmodus",
           "note": "Werkt <u>ALLEEN</u> als de ketel in OTC-modus is: vereist en accepteert de doel binnentemperatuur en regelt zelf de warmtedrager temperatuur op basis van de ingebouwde curves modus. Incompatibel met PID en Equitherm."
         }
       },
       "mqtt": {
-        "homeAssistantDiscovery": "Home Assistant Discovery",
+        "haDiscovery": "HomeAssistant Discovery",
+        "haDiscoveryPrefix": "Prefix voor HomeAssistant Discovery",
         "server": "Server",
         "port": "Poort",
         "user": "Gebruiker",
         "password": "Wachtwoord",
-        "prefix": "Prefix",
-        "interval": "Publicatie-interval <small>(sec)</small>"
+        "prefix": {
+          "title": "Apparaatvoorvoegsel",
+          "note": "MQTT-topicvoorvoegsel, uniek voor elk apparaat"
+        },
+        "interval": {
+          "title": "Publicatie-interval",
+          "note": "Interval voor het geforceerd publiceren van waarden, ook als ze ongewijzigd zijn (in seconden)"
+        }
       },
       "extPump": {
         "use": "Gebruik externe pomp",
@@ -484,14 +521,14 @@
           "enable": "Ingang ingeschakeld",
           "gpio": "GPIO",
           "invertState": "Inverteer GPIO-status",
-          "thresholdTime": "Drempeltijd statuswijziging <small>(sec)</small>"
+          "thresholdTime": "Vertraging bij statuswijziging <small>(sec)</small>"
         },
         "output": {
           "desc": "Kan worden gebruikt om een andere ketel in te schakelen <u>via een relais</u>.",
           "enable": "Uitgang ingeschakeld",
           "gpio": "GPIO",
           "invertState": "Inverteer GPIO-status",
-          "thresholdTime": "Drempeltijd statuswijziging <small>(sec)</small>",
+          "thresholdTime": "Vertraging bij statuswijziging <small>(sec)</small>",
           "events": {
             "desc": "Gebeurtenissen",
             "onFault": "Als de storingsstatus actief is",
@@ -501,14 +538,44 @@
         }
       }
     },
+    "logs": {
+      "title": "Logboek - OpenTherm Gateway",
+      "name": "Logboek",
+      "desc": "Apparaatlogboek in realtime.",
+      "status": {
+        "connecting": "Verbinden...",
+        "connected": "Verbonden",
+        "disconnected": "Verbinding verbroken"
+      },
+      "autoscroll": "Automatisch scrollen",
+      "limitHistory": "Bewaar maximaal 1000 regels",
+      "historyNote": "Onbeperkte geschiedenis gebruikt meer browsergeheugen. Downloads bevatten alle bewaarde regels, ook de regels die door het filter zijn verborgen.",
+      "filter": "Filter",
+      "search": {
+        "title": "Zoeken",
+        "previous": "Vorige",
+        "next": "Volgende"
+      },
+      "level": {
+        "note": "Het niveau geldt voor het apparaatlogboek (Serial en WebSerial). Het onderstaande filter wijzigt alleen de weergave.",
+        "loadError": "Het logniveau kon niet worden geladen. Probeer opnieuw.",
+        "saveError": "Het logniveau kon niet worden opgeslagen. Controleer de verbinding en probeer opnieuw."
+      },
+      "clear": "Wissen",
+      "download": "Logboek downloaden"
+    },
     "upgrade": {
       "title": "Upgrade - OpenTherm Gateway",
       "name": "Upgrade",
       "section": {
-        "backupAndRestore": "Back-up & herstel",
-        "backupAndRestore.desc": "In deze sectie kunt u een back-up van ALLE instellingen opslaan en herstellen.",
-        "upgrade": "Upgrade",
-        "upgrade.desc": "In deze sectie kunt u de firmware en het bestandssysteem van uw apparaat upgraden.<br />De nieuwste releases kunnen worden gedownload van de <a href=\"https://github.com/Laxilef/OTGateway/releases\" target=\"_blank\">Releases-pagina</a> van de projectrepository."
+        "backupAndRestore": {
+          "title": "Back-up & herstel",
+          "desc": "In deze sectie kunt u een back-up van ALLE instellingen opslaan en herstellen."
+        },
+        "upgrade": {
+          "title": "Upgrade",
+          "desc": "In deze sectie kunt u de firmware en het bestandssysteem van uw apparaat upgraden.<br />De nieuwste releases kunnen worden gedownload van de <a href=\"https://github.com/Laxilef/OTGateway/releases\" target=\"_blank\">Releases-pagina</a> van de projectrepository."
+        }
       },
       "note": {
         "disclaimer1": "Na een succesvolle upgrade van het bestandssysteem worden ALLE instellingen teruggezet naar de standaardwaarden! Sla een back-up op voordat u gaat upgraden.",

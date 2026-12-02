@@ -108,6 +108,7 @@
                 <th scope="row" data-i18n>index.system.build.title</th>
                 <td>
                   Env: <b id="build-env"></b><br />
+                  <span data-i18n>index.system.build.commit</span>: <b id="build-commit"></b><br />
                   <span data-i18n>index.system.build.date</span>: <b id="build-date"></b><br />
                   <span data-i18n>index.system.build.core</span>: <b id="build-core"></b><br />
                   <span data-i18n>index.system.build.sdk</span>: <b id="build-sdk"></b>
@@ -116,32 +117,39 @@
               <tr>
                 <th scope="row" data-i18n>index.system.uptime</th>
                 <td>
-                  <b id="uptime-days"></b> <span data-i18n>time.days</span>, 
-                  <b id="uptime-hours"></b> <span data-i18n>time.hours</span>, 
-                  <b id="uptime-min"></b> <span data-i18n>time.min</span>, 
-                  <b id="uptime-sec"></b> <span data-i18n>time.sec</span>
+                  <b id="uptime-days"></b> <span data-i18n>units.days</span>, 
+                  <b id="uptime-hours"></b> <span data-i18n>units.hours</span>, 
+                  <b id="uptime-min"></b> <span data-i18n>units.min</span>, 
+                  <b id="uptime-sec"></b> <span data-i18n>units.sec</span>
                 </td>
               </tr>
               <tr>
-                <th scope="row" data-i18n>index.system.memory.title</th>
+                <th scope="row" data-i18n>index.system.memory.heap</th>
                 <td>
-                  <b id="heap-free"></b> of <b id="heap-total"></b> bytes (<span data-i18n>index.system.memory.min</span>: <b id="heap-min-free"></b> bytes)<br />
-                  <span data-i18n>index.system.memory.maxFreeBlock</span>: <b id="heap-max-free-block"></b> bytes (<span data-i18n>index.system.memory.min</span>: <b id="heap-min-max-free-block"></b> bytes)
+                  <b id="heap-free"></b> of <b id="heap-total"></b> <span data-i18n>units.byte</span> (<span data-i18n>index.system.memory.min</span>: <b id="heap-min-free"></b> <span data-i18n>units.byte</span>)<br />
+                  <span data-i18n>index.system.memory.maxFreeBlock</span>: <b id="heap-max-free-block"></b> <span data-i18n>units.byte</span> (<span data-i18n>index.system.memory.min</span>: <b id="heap-min-max-free-block"></b> <span data-i18n>units.byte</span>)
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n>index.system.memory.psram</th>
+                <td>
+                  <b id="psram-free"></b> of <b id="psram-total"></b> <span data-i18n>units.byte</span> (<span data-i18n>index.system.memory.min</span>: <b id="psram-min-free"></b> <span data-i18n>units.byte</span>)<br />
+                  <span data-i18n>index.system.memory.maxFreeBlock</span>: <b id="psram-max-free-block"></b> <span data-i18n>units.byte</span>
                 </td>
               </tr>
               <tr>
                 <th scope="row" data-i18n>index.system.board</th>
                 <td>
                   <span data-i18n>index.system.chip.model</span>: <b id="chip-model"></b> (rev. <span id="chip-rev"></span>)<br />
-                  <span data-i18n>index.system.chip.cores</span>: <b id="chip-cores"></b>, <span data-i18n>index.system.chip.freq</span>: <b id="chip-freq"></b> mHz<br />
-                  <span data-i18n>index.system.flash.size</span>: <b id="flash-size"></b> MB (<span data-i18n>index.system.flash.realSize</span>: <b id="flash-real-size"></b> MB)
+                  <span data-i18n>index.system.chip.cores</span>: <b id="chip-cores"></b>, <span data-i18n>index.system.chip.freq</span>: <b id="chip-freq"></b> <span data-i18n>units.mhz</span><br />
+                  <span data-i18n>index.system.flash.size</span>: <b id="flash-size"></b> <span data-i18n>units.mbyte</span>
                 </td>
               </tr>
               <tr>
                 <th scope="row" data-i18n>index.system.lastResetReason</th>
                 <td>
                   <b id="reset-reason"></b><br />
-                  <a href="/api/debug" target="_blank"><small>Save debug data</small></a>
+                  <a href="/api/coredump" target="_blank"><small data-i18n>index.system.coreDump</small></a>
                 </td>
               </tr>
             </tbody>
@@ -151,8 +159,9 @@
             <a href="/dashboard.html" role="button" data-i18n>dashboard.name</a>
             <a href="/settings.html" role="button" data-i18n>settings.name</a>
             <a href="/sensors.html" role="button" data-i18n>sensors.name</a>
+            <a href="/logs.html" role="button" data-i18n>logs.name</a>
             <a href="/upgrade.html" role="button" data-i18n>upgrade.name</a>
-            <a href="/restart.html" role="button" class="secondary restart" data-i18n>button.restart</a>
+            <a href="#" role="button" class="secondary restart" data-i18n>button.restart</a>
           </div>
         </div>
       </article>
@@ -175,6 +184,44 @@
         const lang = new Lang(document.getElementById('lang'));
         await lang.build();
 
+        const restartButton = document.querySelector('.restart');
+        restartButton.addEventListener('click', async (event) => {
+          event.preventDefault();
+          if (restartButton.disabled) {
+            return;
+          }
+
+          restartButton.disabled = true;
+          restartButton.setAttribute('aria-busy', true);
+          restartButton.textContent = i18n('button.wait');
+
+          try {
+            const response = await fetch('/api/restart', {
+              method: 'POST',
+              cache: 'no-cache',
+              credentials: 'include'
+            });
+            if (response.status !== 202) {
+              throw new Error('Restart request failed');
+            }
+
+            restartButton.textContent = i18n('button.restart');
+            restartButton.classList.add('success');
+
+          } catch {
+            restartButton.textContent = i18n('button.error');
+            restartButton.classList.add('failed');
+            restartButton.removeAttribute('aria-busy');
+          }
+
+          setTimeout(() => {
+            restartButton.disabled = false;
+            restartButton.classList.remove('success', 'failed');
+            restartButton.removeAttribute('aria-busy');
+            restartButton.textContent = i18n('button.restart');
+          }, 15000);
+        });
+
         setTimeout(async function onLoadPage() {
           try {
             const response = await fetch("/api/info", {
@@ -187,55 +234,57 @@
             }
 
             const result = await response.json();
-            setValue('#reset-reason', result.system.resetReason);
+            setTextValue('#reset-reason', result.system.reset_reason);
             setValue('#uptime', result.system.uptime);
             setValue('#uptime-days', Math.floor(result.system.uptime / 86400));
             setValue('#uptime-hours', Math.floor(result.system.uptime % 86400 / 3600));
             setValue('#uptime-min', Math.floor(result.system.uptime % 3600 / 60));
             setValue('#uptime-sec', Math.floor(result.system.uptime % 60));
 
-            setValue('#network-hostname', result.network.hostname);
-            setValue('#network-mac', result.network.mac);
-            setValue('#network-connection', i18n(`network.params.connectionType.${result.network.connectionType}`));
+            setTextValue('#network-hostname', result.network.hostname);
+            setTextValue('#network-mac', result.network.mac);
+            setTextValue('#network-connection', i18n(`network.params.connectionType.${result.network.connection_type}`));
             setStatus(
               '#network-connected',
               result.network.connected ? "success" : "error",
               result.network.connected ? "green" : "red"
             );
-            setValue('#network-ssid', result.network.ssid);
-            setValue('#network-signal', result.network.signalQuality);
-
-            // SSID and signal strength only describe the uplink when WiFi carries it; with
-            // ethernet up the radio is parked and both values are meaningless
-            const wifiUplink = result.network.connectionType === "wifi";
-
+            setTextValue('#network-ssid', result.network.ssid);
+            setValue('#network-signal', result.network.signal_quality);
+            // SSID and signal strength describe only the Wi-Fi uplink.
+            const wifiUplink = result.network.connection_type === "wifi";
             document.getElementById("network-ssid-row")?.classList.toggle("hidden", !wifiUplink);
             document.getElementById("network-signal-row")?.classList.toggle("hidden", !wifiUplink);
 
-            setValue('#network-ip', result.network.ip);
-            setValue('#network-subnet', result.network.subnet);
-            setValue('#network-gateway', result.network.gateway);
-            setValue('#network-dns', result.network.dns);
+            setTextValue('#network-ip', result.network.ip);
+            setTextValue('#network-subnet', result.network.subnet);
+            setTextValue('#network-gateway', result.network.gateway);
+            setTextValue('#network-dns', result.network.dns);
             setBusy('#main-busy', '#main-table', false);
 
-            setValue('#build-version', result.build.version);
-            setValue('#build-date', result.build.date);
-            setValue('#build-env', result.build.env);
-            setValue('#build-core', result.build.core);
-            setValue('#build-sdk', result.build.sdk);
+            setTextValue('#build-version', result.build.version);
+            setTextValue('#build-commit', result.build.commit);
+            setTextValue('#build-date', result.build.date);
+            setTextValue('#build-env', result.build.env);
+            setTextValue('#build-core', result.build.core);
+            setTextValue('#build-sdk', result.build.sdk);
 
             setValue('#heap-total', result.heap.total);
             setValue('#heap-free', result.heap.free);
-            setValue('#heap-min-free', result.heap.minFree);
-            setValue('#heap-max-free-block', result.heap.maxFreeBlock);
-            setValue('#heap-min-max-free-block', result.heap.minMaxFreeBlock);
+            setValue('#heap-min-free', result.heap.min_free);
+            setValue('#heap-max-free-block', result.heap.max_free_block);
+            setValue('#heap-min-max-free-block', result.heap.min_max_free_block);
 
-            setValue('#chip-model', result.chip.model);
+            setValue('#psram-total', result.psram.total);
+            setValue('#psram-free', result.psram.free);
+            setValue('#psram-min-free', result.psram.min_free);
+            setValue('#psram-max-free-block', result.psram.max_free_block);
+
+            setTextValue('#chip-model', result.chip.model);
             setValue('#chip-rev', result.chip.rev);
             setValue('#chip-cores', result.chip.cores);
             setValue('#chip-freq', result.chip.freq);
             setValue('#flash-size', result.flash.size / 1024 / 1024);
-            setValue('#flash-real-size', result.flash.realSize / 1024 / 1024);
 
             setBusy('#system-busy', '#system-table', false);
 
