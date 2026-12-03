@@ -29,6 +29,8 @@
       "save": "Opslaan",
       "saved": "Opgeslagen",
       "refresh": "Vernieuwen",
+      "search": "Zoeken",
+      "close": "Sluiten",
       "restore": "Herstellen",
       "restored": "Hersteld",
       "backup": "Back-up",
@@ -154,18 +156,22 @@
         "ethernet": "Ethernet",
         "wifi": "Wi-Fi",
         "availableNetworks": "Beschikbare netwerken",
-        "staSettings": "WiFi-instellingen",
-        "apSettings": "AP-instellingen"
+        "staSettings": "Verbinden met wifi",
+        "apSettings": "Reservetoegangspunt"
       },
       "scan": {
         "pos": "#",
         "info": "Info",
+        "hiddenSsid": "Voer de naam van het verborgen netwerk in",
+        "empty": "Geen netwerken gevonden",
+        "failed": "De lijst met netwerken kon niet worden opgehaald.",
         "unavailable": "Netwerken zoeken is alleen beschikbaar in de Wi-Fi-modus."
       },
 
       "ethernet": {
+        "unavailable": "Deze firmwarebuild ondersteunt geen Ethernet.",
         "notConfigured": "Configureer alle zes GPIO's om Ethernet te gebruiken.",
-        "clk": "SPI-klok GPIO",
+        "clk": "SPI clock GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
         "cs": "SPI CS GPIO",
