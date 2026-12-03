@@ -29,6 +29,8 @@
       "save": "Save",
       "saved": "Saved",
       "refresh": "Refresh",
+      "search": "Search",
+      "close": "Close",
       "restore": "Restore",
       "restored": "Restored",
       "backup": "Backup",
@@ -154,23 +156,27 @@
         "ethernet": "Ethernet",
         "wifi": "Wi-Fi",
         "availableNetworks": "Available networks",
-        "staSettings": "WiFi settings",
-        "apSettings": "AP settings"
+        "staSettings": "Connect to Wi-Fi",
+        "apSettings": "Fallback access point"
       },
       "scan": {
         "pos": "#",
         "info": "Info",
+        "hiddenSsid": "Enter the hidden network name",
+        "empty": "No networks found",
+        "failed": "Could not retrieve the list of networks.",
         "unavailable": "Network scanning is available only in Wi-Fi mode."
       },
 
       "ethernet": {
+        "unavailable": "This firmware build does not support Ethernet.",
         "notConfigured": "Configure all six GPIOs to use Ethernet.",
-        "clk": "SPI clock GPIO",
+        "clk": "SPI CLK GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
         "cs": "SPI CS GPIO",
-        "irq": "Interrupt GPIO",
-        "rst": "Reset GPIO",
+        "irq": "IRQ GPIO",
+        "rst": "RST GPIO",
         "note": "W5500 SPI wiring"
       },
       "wifi": {

@@ -29,6 +29,8 @@
       "save": "Сохранить",
       "saved": "Сохранено",
       "refresh": "Обновить",
+      "search": "Поиск",
+      "close": "Закрыть",
       "restore": "Восстановить настройки",
       "restored": "Восстановлено",
       "backup": "Сохранить настройки",
@@ -154,23 +156,27 @@
         "ethernet": "Ethernet",
         "wifi": "Wi-Fi",
         "availableNetworks": "Доступные сети",
-        "staSettings": "Настройки подключения",
-        "apSettings": "Настройки точки доступа"
+        "staSettings": "Подключение к Wi-Fi",
+        "apSettings": "Резервная точка доступа"
       },
       "scan": {
         "pos": "#",
         "info": "Инфо",
+        "hiddenSsid": "Введите имя скрытой сети",
+        "empty": "Сети не найдены",
+        "failed": "Не удалось получить список сетей.",
         "unavailable": "Поиск сетей доступен только в режиме Wi-Fi."
       },
 
       "ethernet": {
+        "unavailable": "Эта сборка прошивки не поддерживает Ethernet.",
         "notConfigured": "Для подключения через Ethernet настройте все шесть GPIO.",
-        "clk": "GPIO тактирования SPI",
-        "mosi": "GPIO MOSI SPI",
-        "miso": "GPIO MISO SPI",
-        "cs": "GPIO CS SPI",
-        "irq": "GPIO прерывания",
-        "rst": "GPIO сброса",
+        "clk": "SPI clock GPIO",
+        "mosi": "SPI MOSI GPIO",
+        "miso": "SPI MISO GPIO",
+        "cs": "SPI CS GPIO",
+        "irq": "Interrupt GPIO",
+        "rst": "Reset GPIO",
         "note": "Подключение W5500 по SPI"
       },
       "wifi": {

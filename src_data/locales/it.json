@@ -29,6 +29,8 @@
       "save": "Salva",
       "saved": "Salvato",
       "refresh": "Ricarica",
+      "search": "Cerca",
+      "close": "Chiudi",
       "restore": "Recupera",
       "restored": "Recuperato",
       "backup": "Backup",
@@ -154,23 +156,27 @@
         "ethernet": "Ethernet",
         "wifi": "Wi-Fi",
         "availableNetworks": "Reti disponibili",
-        "staSettings": "Impostazioni WiFi",
-        "apSettings": "Impostazioni AP"
+        "staSettings": "Connessione al Wi-Fi",
+        "apSettings": "Punto di accesso di riserva"
       },
       "scan": {
         "pos": "#",
         "info": "Info",
+        "hiddenSsid": "Inserisci il nome della rete nascosta",
+        "empty": "Nessuna rete trovata",
+        "failed": "Impossibile recuperare la lista delle reti.",
         "unavailable": "La ricerca delle reti è disponibile solo in modalità Wi-Fi."
       },
 
       "ethernet": {
+        "unavailable": "Questa versione del firmware non supporta Ethernet.",
         "notConfigured": "Configura tutti e sei i GPIO per utilizzare Ethernet.",
-        "clk": "GPIO clock SPI",
-        "mosi": "GPIO MOSI SPI",
-        "miso": "GPIO MISO SPI",
-        "cs": "GPIO CS SPI",
-        "irq": "GPIO interrupt",
-        "rst": "GPIO reset",
+        "clk": "SPI clock GPIO",
+        "mosi": "SPI MOSI GPIO",
+        "miso": "SPI MISO GPIO",
+        "cs": "SPI CS GPIO",
+        "irq": "Interrupt GPIO",
+        "rst": "Reset GPIO",
         "note": "Cablaggio SPI del W5500"
       },
       "wifi": {

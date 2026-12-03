@@ -29,6 +29,8 @@
       "save": "保存",
       "saved": "已保存",
       "refresh": "刷新",
+      "search": "搜索",
+      "close": "关闭",
       "restore": "恢复",
       "restored": "已恢复",
       "backup": "备份",
@@ -154,23 +156,27 @@
         "ethernet": "以太网",
         "wifi": "Wi-Fi",
         "availableNetworks": "可用网络",
-        "staSettings": "WiFi 设置",
-        "apSettings": "AP 设置"
+        "staSettings": "连接到 Wi-Fi",
+        "apSettings": "备用接入点"
       },
       "scan": {
         "pos": "#",
         "info": "Info",
+        "hiddenSsid": "请输入隐藏网络的名称",
+        "empty": "未找到网络",
+        "failed": "无法获取网络列表。",
         "unavailable": "仅在 Wi-Fi 模式下可扫描网络。"
       },
 
       "ethernet": {
+        "unavailable": "此固件版本不支持以太网。",
         "notConfigured": "配置全部六个 GPIO 引脚以使用以太网。",
-        "clk": "SPI 时钟 GPIO",
+        "clk": "SPI clock GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
         "cs": "SPI CS GPIO",
-        "irq": "中断 GPIO",
-        "rst": "复位 GPIO",
+        "irq": "Interrupt GPIO",
+        "rst": "Reset GPIO",
         "note": "W5500 SPI 接线"
       },
       "wifi": {
