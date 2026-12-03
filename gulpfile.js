@@ -76,7 +76,7 @@ const styles = parallel(...Object.entries(paths.styles.bundles).map(([name, item
       Math.floor(Date.now() / 1000)
     ))
     .pipe(postcss([
-      cssnano({ preset: 'advanced' })
+      cssnano({ preset: require('cssnano/presets/advanced') })
     ]))
     .pipe(concat(name))
     .pipe(gzip({
