@@ -20,6 +20,9 @@
 
 #include <esp_core_dump.h>
 #include <esp_partition.h>
+#include <esp_random.h>
+#include <nvs.h>
+#include <psa/crypto.h>
 
 #include <cstdio>
 #include <cstring>
@@ -132,6 +135,125 @@ static AsyncWebServerResponse* setDownloadFilename(AsyncWebServerResponse* respo
 // Authenticate requests
 static AsyncMiddlewareFunction authMiddleware([](AsyncWebServerRequest *request, ArMiddlewareNext next) {
   if (!isAuthenticationRequired(request)) {
+    return next();
+  }
+
+  if (request->authenticate(settings.portal.login, settings.portal.password, PROJECT_NAME)) {
+    return next();
+  }
+
+  return request->requestAuthentication(AsyncAuthType::AUTH_BASIC, PROJECT_NAME, "Authentication failed");
+});
+
+// Sensor tokens let a device push the value of one MANUAL sensor without the portal password.
+// A token is HMAC-SHA256(device key, sensor id) truncated to 16 bytes, so tokens need no storage.
+// The random device key is kept in NVS; resetting it revokes every token at once.
+static constexpr char SENSOR_KEY_NAMESPACE[] = "otgw";
+static constexpr char SENSOR_KEY_NAME[] = "sensor_key";
+static constexpr size_t SENSOR_KEY_SIZE = 16;
+static constexpr size_t SENSOR_TOKEN_SIZE = 16;
+static constexpr char BEARER_PREFIX[] = "Bearer ";
+
+static bool loadSensorKey(uint8_t* key, bool create) {
+  nvs_handle_t handle;
+  if (nvs_open(SENSOR_KEY_NAMESPACE, create ? NVS_READWRITE : NVS_READONLY, &handle) != ESP_OK) {
+    return false;
+  }
+
+  size_t size = SENSOR_KEY_SIZE;
+  bool loaded = nvs_get_blob(handle, SENSOR_KEY_NAME, key, &size) == ESP_OK && size == SENSOR_KEY_SIZE;
+  if (!loaded && create) {
+    esp_fill_random(key, SENSOR_KEY_SIZE);
+    loaded = nvs_set_blob(handle, SENSOR_KEY_NAME, key, SENSOR_KEY_SIZE) == ESP_OK && nvs_commit(handle) == ESP_OK;
+  }
+
+  nvs_close(handle);
+  return loaded;
+}
+
+static bool resetSensorKey() {
+  nvs_handle_t handle;
+  if (nvs_open(SENSOR_KEY_NAMESPACE, NVS_READWRITE, &handle) != ESP_OK) {
+    return false;
+  }
+
+  // A new key is created on the next token request.
+  const esp_err_t result = nvs_erase_key(handle, SENSOR_KEY_NAME);
+  const bool reset = (result == ESP_OK || result == ESP_ERR_NVS_NOT_FOUND) && nvs_commit(handle) == ESP_OK;
+  nvs_close(handle);
+
+  return reset;
+}
+
+static bool makeSensorToken(uint8_t sensorId, bool createKey, char (&token)[SENSOR_TOKEN_SIZE * 2 + 1]) {
+  uint8_t key[SENSOR_KEY_SIZE];
+  if (!loadSensorKey(key, createKey)) {
+    return false;
+  }
+
+  uint8_t mac[32];
+  size_t length = 0;
+  psa_key_id_t keyId = 0;
+  psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+  psa_set_key_type(&attributes, PSA_KEY_TYPE_HMAC);
+  psa_set_key_algorithm(&attributes, PSA_ALG_HMAC(PSA_ALG_SHA_256));
+  psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_SIGN_MESSAGE);
+
+  bool computed = psa_crypto_init() == PSA_SUCCESS && psa_import_key(&attributes, key, sizeof(key), &keyId) == PSA_SUCCESS;
+  memset(key, 0, sizeof(key));
+  if (computed) {
+    computed = psa_mac_compute(
+      keyId, PSA_ALG_HMAC(PSA_ALG_SHA_256),
+      &sensorId, sizeof(sensorId),
+      mac, sizeof(mac), &length
+    ) == PSA_SUCCESS;
+    psa_destroy_key(keyId);
+  }
+
+  if (!computed) {
+    return false;
+  }
+
+  for (size_t i = 0; i < SENSOR_TOKEN_SIZE; i++) {
+    snprintf(token + i * 2, 3, "%02x", mac[i]);
+  }
+
+  return true;
+}
+
+static bool isValidSensorToken(AsyncWebServerRequest* request) {
+  if (!request->hasParam("id") || !request->hasHeader("Authorization")) {
+    return false;
+  }
+
+  const auto sensorId = Sensors::parseId(request->getParam("id")->value().c_str());
+  if (!sensorId) {
+    return false;
+  }
+
+  const String& header = request->getHeader("Authorization")->value();
+  const size_t prefixLength = sizeof(BEARER_PREFIX) - 1;
+  if (header.length() != prefixLength + SENSOR_TOKEN_SIZE * 2 || !header.startsWith(BEARER_PREFIX)) {
+    return false;
+  }
+
+  char token[SENSOR_TOKEN_SIZE * 2 + 1];
+  if (!makeSensorToken(*sensorId, false, token)) {
+    return false;
+  }
+
+  // Compare without an early exit.
+  uint8_t diff = 0;
+  for (size_t i = 0; i < SENSOR_TOKEN_SIZE * 2; i++) {
+    diff |= header[prefixLength + i] ^ token[i];
+  }
+
+  return diff == 0;
+}
+
+// Setting a sensor value also accepts the token of that sensor.
+static AsyncMiddlewareFunction sensorValueAuthMiddleware([](AsyncWebServerRequest *request, ArMiddlewareNext next) {
+  if (!isAuthenticationRequired(request) || isValidSensorToken(request)) {
     return next();
   }
 
@@ -926,7 +1048,7 @@ static void restApi() {
     request->send(response);
   });
   sensorValueHandler.setMaxContentLength(64);
-  sensorValueHandler.addMiddleware(&authMiddleware);
+  sensorValueHandler.addMiddleware(&sensorValueAuthMiddleware);
 
 
   // Set sensor value (form)
@@ -1000,6 +1122,34 @@ static void restApi() {
     response->setLength();
     response->setCode(201);
     request->send(response);
+  }).addMiddleware(&sensorValueAuthMiddleware);
+
+  // Get the token of a sensor
+  webServer->on(AsyncURIMatcher::exact("/api/sensor/token"), HTTP_GET, [](AsyncWebServerRequest *request) {
+    if (!request->hasParam("id")) {
+      return request->send(400);
+    }
+
+    const auto sensorId = Sensors::parseId(request->getParam("id")->value().c_str());
+    if (!sensorId) {
+      return request->send(404);
+    }
+
+    char token[SENSOR_TOKEN_SIZE * 2 + 1];
+    if (!makeSensorToken(*sensorId, true, token)) {
+      return request->send(500);
+    }
+
+    auto *response = new AsyncJsonResponse();
+    response->getRoot()[S_TOKEN] = token;
+    response->setLength();
+    request->send(response);
+  }).addMiddleware(&authMiddleware);
+
+
+  // Revoke the tokens of all sensors
+  webServer->on(AsyncURIMatcher::exact("/api/sensor/token/reset"), HTTP_POST, [](AsyncWebServerRequest *request) {
+    request->send(resetSensorKey() ? 204 : 500);
   }).addMiddleware(&authMiddleware);
 
 

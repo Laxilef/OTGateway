@@ -215,6 +215,7 @@ inline const char S_TEMPERATURE[]                          = "temperature";
 inline const char S_THRESHOLD_HIGH[]                       = "threshold_high";
 inline const char S_THRESHOLD_LOW[]                        = "threshold_low";
 inline const char S_THRESHOLD_TIME[]                       = "threshold_time";
+inline const char S_TOKEN[]                                = "token";
 inline const char S_TIMEZONE[]                             = "timezone";
 inline const char S_TOTAL[]                                = "total";
 inline const char S_TRUE[]                                 = "true";
