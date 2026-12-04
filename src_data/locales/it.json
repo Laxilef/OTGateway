@@ -170,7 +170,9 @@
 
       "ethernet": {
         "unavailable": "Questa versione del firmware non supporta Ethernet.",
-        "controller": "Controller Ethernet",
+        "controller": "Controller",
+        "w5500": "Impostazioni W5500",
+        "lan8720": "Impostazioni LAN8720",
         "clk": "SPI clock GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
@@ -181,7 +183,8 @@
         "clockMode": "Clock RMII",
         "mdc": "MDC GPIO",
         "mdio": "MDIO GPIO",
-        "power": "GPIO alimentazione/reset (opzionale)"
+        "power": "GPIO alimentazione/reset",
+        "optional": "Facoltativo"
       },
       "wifi": {
         "ssid": "SSID",

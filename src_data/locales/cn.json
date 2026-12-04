@@ -170,7 +170,9 @@
 
       "ethernet": {
         "unavailable": "此固件版本不支持以太网。",
-        "controller": "以太网控制器",
+        "controller": "控制器",
+        "w5500": "W5500 设置",
+        "lan8720": "LAN8720 设置",
         "clk": "SPI clock GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
@@ -181,7 +183,8 @@
         "clockMode": "RMII 时钟",
         "mdc": "MDC GPIO",
         "mdio": "MDIO GPIO",
-        "power": "电源/复位 GPIO（可选）"
+        "power": "电源/复位 GPIO",
+        "optional": "可选"
       },
       "wifi": {
         "ssid": "SSID",

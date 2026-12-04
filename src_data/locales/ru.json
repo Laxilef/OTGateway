@@ -170,7 +170,9 @@
 
       "ethernet": {
         "unavailable": "Эта сборка прошивки не поддерживает Ethernet.",
-        "controller": "Контроллер Ethernet",
+        "controller": "Контроллер",
+        "w5500": "Настройки W5500",
+        "lan8720": "Настройки LAN8720",
         "clk": "SPI clock GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
@@ -181,7 +183,8 @@
         "clockMode": "Тактирование RMII",
         "mdc": "MDC GPIO",
         "mdio": "MDIO GPIO",
-        "power": "GPIO питания/сброса (необязательно)"
+        "power": "GPIO питания/сброса",
+        "optional": "Не обязательно"
       },
       "wifi": {
         "ssid": "Имя сети",

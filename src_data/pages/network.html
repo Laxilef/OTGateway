@@ -109,8 +109,9 @@
                   </label>
                 </fieldset>
 
-                <fieldset id="ethernet-w5500">
-                  <legend><b>W5500</b></legend>
+                <fieldset id="ethernet-w5500" data-ethernet-type="1" class="hidden" disabled>
+                  <legend><b data-i18n>network.ethernet.w5500</b></legend>
+
                   <div class="grid">
                     <label>
                       <span data-i18n>network.ethernet.clk</span>
@@ -137,17 +138,20 @@
                     <label>
                       <span data-i18n>network.ethernet.irq</span>
                       <input type="number" inputmode="numeric" name="ethernet[w5500][irq]" min="0" max="254" step="1">
+                      <small data-i18n>network.ethernet.optional</small>
                     </label>
 
                     <label>
                       <span data-i18n>network.ethernet.rst</span>
                       <input type="number" inputmode="numeric" name="ethernet[w5500][rst]" min="0" max="254" step="1">
+                      <small data-i18n>network.ethernet.optional</small>
                     </label>
                   </div>
                 </fieldset>
 
-                <fieldset id="ethernet-lan8720">
-                  <legend><b>LAN8720</b></legend>
+                <fieldset id="ethernet-lan8720" data-ethernet-type="2" class="hidden" disabled>
+                  <legend><b data-i18n>network.ethernet.lan8720</b></legend>
+
                   <div class="grid">
                     <label>
                       <span data-i18n>network.ethernet.phyAddr</span>
@@ -179,6 +183,7 @@
                     <label>
                       <span data-i18n>network.ethernet.power</span>
                       <input type="number" inputmode="numeric" name="ethernet[lan8720][power]" min="0" max="254" step="1">
+                      <small data-i18n>network.ethernet.optional</small>
                     </label>
                   </div>
                 </fieldset>
@@ -466,6 +471,13 @@
         await lang.build();
 
         const ethernetType = document.querySelector("[name='ethernet[type]']");
+        ethernetType.addEventListener('change', () => {
+          for (const fieldset of document.querySelectorAll('[data-ethernet-type]')) {
+            const selected = fieldset.dataset.ethernetType === ethernetType.value;
+            fieldset.classList.toggle('hidden', !selected);
+            fieldset.disabled = !selected;
+          }
+        });
 
         const fillNetworkSettings = (settings) => {
           setSelectValue("[name='type']", ethernetType.disabled ? 2 : settings.type);
@@ -478,6 +490,7 @@
           const ethernet = settings.ethernet;
           if (ethernet) {
             ethernetType.value = ethernet.type;
+            ethernetType.dispatchEvent(new Event('change'));
 
             if (ethernet.w5500) {
               for (const gpio of ['clk', 'mosi', 'miso', 'cs', 'irq', 'rst']) {
