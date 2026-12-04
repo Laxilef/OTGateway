@@ -170,14 +170,18 @@
 
       "ethernet": {
         "unavailable": "Эта сборка прошивки не поддерживает Ethernet.",
-        "notConfigured": "Для подключения через Ethernet настройте все шесть GPIO.",
+        "controller": "Контроллер Ethernet",
         "clk": "SPI clock GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
         "cs": "SPI CS GPIO",
         "irq": "Interrupt GPIO",
         "rst": "Reset GPIO",
-        "note": "Подключение W5500 по SPI"
+        "phyAddr": "Адрес PHY",
+        "clockMode": "Тактирование RMII",
+        "mdc": "MDC GPIO",
+        "mdio": "MDIO GPIO",
+        "power": "GPIO питания/сброса (необязательно)"
       },
       "wifi": {
         "ssid": "Имя сети",

@@ -2,6 +2,9 @@
 
 #include <app.h>
 
+#if USE_ETHERNET
+  #include <ETH.h>
+#endif
 #include <FileData.h>
 #include <LittleFS.h>
 #include <cmath>
@@ -292,6 +295,37 @@ static bool isSettingInteger(float value, float minValue, float maxValue) {
   return std::isfinite(value) && value >= minValue && value <= maxValue && std::trunc(value) == value;
 }
 
+static const GpioValidator isValidOutputGpio = [](uint8_t gpio) {
+  return GPIO_IS_VALID_OUTPUT(gpio);
+};
+
+static const GpioValidator isValidInputGpio = [](uint8_t gpio) {
+  return GPIO_IS_VALID_INPUT(gpio);
+};
+
+static void parseJsonGpio(JsonVariantConst gpio, uint8_t& target, SettingResult& result,
+                          const GpioValidator& isValid = nullptr) {
+
+  if (gpio.is<JsonString>() && gpio.as<JsonString>().size() == 0) {
+    result.accepted = true;
+    if (target != GPIO_IS_NOT_CONFIGURED) {
+      target = GPIO_IS_NOT_CONFIGURED;
+      result.changed = true;
+    }
+
+  } else if (gpio.is<uint8_t>()) {
+    const auto value = gpio.as<uint8_t>();
+
+    if (value == GPIO_IS_NOT_CONFIGURED || (GPIO_IS_VALID(value) && (!isValid || isValid(value)))) {
+      result.accepted = true;
+      if (value != target) {
+        target = value;
+        result.changed = true;
+      }
+    }
+  }
+}
+
 // Network settings
 
 static bool isHostnameValid(const char* value) {
@@ -353,13 +387,27 @@ JsonVariant toJson(const NetworkSettings& src, JsonVariant dst) {
   wifi[S_STA][S_CHANNEL] = src.wifi.sta.channel;
 
   #if USE_ETHERNET
-    auto gpio = dst[S_ETHERNET][S_GPIO].to<JsonObject>();
-    gpio[S_CLK] = src.ethernet.w5500.clk;
-    gpio[S_MOSI] = src.ethernet.w5500.mosi;
-    gpio[S_MISO] = src.ethernet.w5500.miso;
-    gpio[S_CS] = src.ethernet.w5500.cs;
-    gpio[S_IRQ] = src.ethernet.w5500.irq;
-    gpio[S_RST] = src.ethernet.w5500.rst;
+    auto ethernet = dst[S_ETHERNET].to<JsonObject>();
+    ethernet[S_TYPE] = static_cast<uint8_t>(src.ethernet.type);
+
+    #if CONFIG_ETH_USE_SPI_ETHERNET && CONFIG_ETH_SPI_ETHERNET_W5500
+      auto w5500 = ethernet[S_W5500].to<JsonObject>();
+      w5500[S_CLK] = src.ethernet.w5500.clk;
+      w5500[S_MOSI] = src.ethernet.w5500.mosi;
+      w5500[S_MISO] = src.ethernet.w5500.miso;
+      w5500[S_CS] = src.ethernet.w5500.cs;
+      w5500[S_IRQ] = src.ethernet.w5500.irq;
+      w5500[S_RST] = src.ethernet.w5500.rst;
+    #endif
+
+    #if CONFIG_ETH_USE_ESP32_EMAC && CONFIG_IDF_TARGET_ESP32
+      auto lan8720 = ethernet[S_LAN8720].to<JsonObject>();
+      lan8720[S_MDC] = src.ethernet.lan8720.mdc;
+      lan8720[S_MDIO] = src.ethernet.lan8720.mdio;
+      lan8720[S_POWER] = src.ethernet.lan8720.power;
+      lan8720[S_PHY_ADDR] = src.ethernet.lan8720.phyAddr;
+      lan8720[S_CLOCK_MODE] = src.ethernet.lan8720.clockMode;
+    #endif
   #endif
 
   dst[S_TYPE] = static_cast<uint8_t>(src.type);
@@ -545,47 +593,79 @@ SettingResult fromJson(JsonVariantConst src, NetworkSettings& dst) {
   }
 
   #if USE_ETHERNET
-    // Ethernet GPIOs use the same strict numeric contract as the other GPIO settings.
     const auto ethernet = src[S_ETHERNET];
-    const auto parseGpio = [&result](JsonVariantConst gpio, uint8_t& target, bool output) {
-      uint8_t value;
-      if (gpio.is<JsonString>() && gpio.as<JsonString>().size() == 0) {
-        value = GPIO_IS_NOT_CONFIGURED;
+    if (ethernet[S_TYPE].is<uint8_t>()) {
+      const auto value = static_cast<EthernetType>(ethernet[S_TYPE].as<uint8_t>());
 
-      } else if (gpio.is<uint8_t>()) {
-        value = gpio.as<uint8_t>();
+      bool valid = value == EthernetType::NONE;
+      #if CONFIG_ETH_USE_SPI_ETHERNET && CONFIG_ETH_SPI_ETHERNET_W5500
+        valid |= value == EthernetType::W5500;
+      #endif
 
-      } else {
-        return;
+      #if CONFIG_ETH_USE_ESP32_EMAC && CONFIG_IDF_TARGET_ESP32
+        valid |= value == EthernetType::LAN8720;
+      #endif
+
+      if (valid) {
+        result.accepted = true;
+        if (value != dst.ethernet.type) {
+          dst.ethernet.type = value;
+          result.changed = true;
+        }
+      }
+    }
+
+    #if CONFIG_ETH_USE_SPI_ETHERNET && CONFIG_ETH_SPI_ETHERNET_W5500
+      const auto w5500 = ethernet[S_W5500];
+      parseJsonGpio(w5500[S_CLK], dst.ethernet.w5500.clk, result, isValidOutputGpio);
+      parseJsonGpio(w5500[S_MOSI], dst.ethernet.w5500.mosi, result, isValidOutputGpio);
+      parseJsonGpio(w5500[S_MISO], dst.ethernet.w5500.miso, result);
+      parseJsonGpio(w5500[S_CS], dst.ethernet.w5500.cs, result, isValidOutputGpio);
+      parseJsonGpio(w5500[S_IRQ], dst.ethernet.w5500.irq, result);
+      parseJsonGpio(w5500[S_RST], dst.ethernet.w5500.rst, result, isValidOutputGpio);
+    #endif
+
+    #if CONFIG_ETH_USE_ESP32_EMAC && CONFIG_IDF_TARGET_ESP32
+      const auto lan8720 = ethernet[S_LAN8720];
+      parseJsonGpio(lan8720[S_MDC], dst.ethernet.lan8720.mdc, result, isValidOutputGpio);
+      parseJsonGpio(lan8720[S_MDIO], dst.ethernet.lan8720.mdio, result, isValidOutputGpio);
+      parseJsonGpio(lan8720[S_POWER], dst.ethernet.lan8720.power, result, isValidOutputGpio);
+
+      if (lan8720[S_PHY_ADDR].is<uint8_t>()) {
+        const auto value = lan8720[S_PHY_ADDR].as<uint8_t>();
+
+        if (value <= 31) {
+          result.accepted = true;
+          if (value != dst.ethernet.lan8720.phyAddr) {
+            dst.ethernet.lan8720.phyAddr = value;
+            result.changed = true;
+          }
+        }
       }
 
-      if (value != GPIO_IS_NOT_CONFIGURED && !(output ? GPIO_IS_VALID_OUTPUT(value) : GPIO_IS_VALID_INPUT(value))) {
-        return;
-      }
+      if (lan8720[S_CLOCK_MODE].is<uint8_t>()) {
+        const auto value = lan8720[S_CLOCK_MODE].as<uint8_t>();
 
-      result.accepted = true;
-      if (value != target) {
-        target = value;
-        result.changed = true;
+        if (value <= 3) {
+          result.accepted = true;
+          if (value != dst.ethernet.lan8720.clockMode) {
+            dst.ethernet.lan8720.clockMode = value;
+            result.changed = true;
+          }
+        }
       }
-    };
-
-    const auto gpio = ethernet[S_GPIO];
-    parseGpio(gpio[S_CLK], dst.ethernet.w5500.clk, true);
-    parseGpio(gpio[S_MOSI], dst.ethernet.w5500.mosi, true);
-    parseGpio(gpio[S_MISO], dst.ethernet.w5500.miso, false);
-    parseGpio(gpio[S_CS], dst.ethernet.w5500.cs, true);
-    parseGpio(gpio[S_IRQ], dst.ethernet.w5500.irq, false);
-    parseGpio(gpio[S_RST], dst.ethernet.w5500.rst, true);
+    #endif
   #endif
 
   if (src[S_TYPE].is<uint8_t>()) {
     const auto value = static_cast<NetworkMode>(src[S_TYPE].as<uint8_t>());
-    if (value == NetworkMode::STA
-      #if USE_ETHERNET
-        || value == NetworkMode::ETH
-      #endif
-    ) {
+
+    bool valid = value == NetworkMode::STA;
+    #if USE_ETHERNET
+      valid |= value == NetworkMode::ETH;
+    #endif
+
+    if (valid) {
       result.accepted = true;
       if (value != dst.type) {
         dst.type = value;

@@ -153,7 +153,7 @@ IPAddress getNetworkSubnet();
 IPAddress getNetworkGateway();
 IPAddress getNetworkDns();
 String getNetworkMac();
-bool isEthernetConfigured(const NetworkSettings& config = networkSettings);
+bool isEthernetConfigValid(const NetworkSettings& config = networkSettings);
 bool isNetworkInterfaceStarted(NetworkMode mode);
 // Last state published by the system worker, including during event callbacks.
 bool isNetworkConnected();

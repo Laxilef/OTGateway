@@ -170,14 +170,18 @@
 
       "ethernet": {
         "unavailable": "Deze firmwarebuild ondersteunt geen Ethernet.",
-        "notConfigured": "Configureer alle zes GPIO's om Ethernet te gebruiken.",
+        "controller": "Ethernetcontroller",
         "clk": "SPI clock GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
         "cs": "SPI CS GPIO",
         "irq": "Interrupt GPIO",
         "rst": "Reset GPIO",
-        "note": "W5500 SPI-bedrading"
+        "phyAddr": "PHY-adres",
+        "clockMode": "RMII-klok",
+        "mdc": "MDC GPIO",
+        "mdio": "MDIO GPIO",
+        "power": "Voedings-/reset-GPIO (optioneel)"
       },
       "wifi": {
         "ssid": "SSID",

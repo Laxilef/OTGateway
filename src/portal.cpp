@@ -400,11 +400,7 @@ static void restApi() {
   webServer->on("/api/network/settings", HTTP_GET, [](AsyncWebServerRequest *request) {
     // Prepare response
     auto *response = new AsyncJsonResponse();
-    auto& doc = response->getRoot();
-    toJson(networkSettings, doc);
-    #if USE_ETHERNET
-    doc[S_ETHERNET][S_CONFIGURED] = isEthernetConfigured();
-    #endif
+    toJson(networkSettings, response->getRoot());
 
     // Send response
     response->setLength();
@@ -437,13 +433,9 @@ static void restApi() {
     } else {
       // Prepare response
       auto *response = new AsyncJsonResponse();
-      auto& responseDoc = response->getRoot();
-      toJson(networkSettings, responseDoc);
-      #if USE_ETHERNET
-      responseDoc[S_ETHERNET][S_CONFIGURED] = isEthernetConfigured();
-      #endif
 
       // Send response
+      toJson(networkSettings, response->getRoot());
       response->setLength();
       response->setCode(result.changed ? 201 : 200);
       request->send(response);

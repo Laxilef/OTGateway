@@ -26,6 +26,7 @@ static std::atomic<NetworkState> staState{NetworkState::NETWORK_DISABLED};
 static std::atomic<NetworkState> apState{NetworkState::NETWORK_DISABLED};
 #if USE_ETHERNET
 static std::atomic<bool> ethStarted{false};
+static eth_phy_type_t ethType = ETH_PHY_MAX;
 static std::atomic<NetworkState> ethState{NetworkState::NETWORK_DISABLED};
 #endif
 
@@ -183,21 +184,48 @@ String getNetworkMac() {
   return getNetworkInterface().macAddress();
 }
 
-bool isEthernetConfigured(const NetworkSettings& config) {
+bool isEthernetConfigValid(const NetworkSettings& src) {
   #if USE_ETHERNET
-  const auto& gpios = config.ethernet.w5500;
+    #if CONFIG_ETH_USE_SPI_ETHERNET && CONFIG_ETH_SPI_ETHERNET_W5500
+      if (src.ethernet.type == EthernetType::W5500) {
+        const auto& config = src.ethernet.w5500;
 
-  return config.ethernet.type == EthernetType::W5500 &&
-         GPIO_IS_VALID_OUTPUT(gpios.clk) &&
-         GPIO_IS_VALID_OUTPUT(gpios.mosi) &&
-         GPIO_IS_VALID_INPUT(gpios.miso) &&
-         GPIO_IS_VALID_OUTPUT(gpios.cs) &&
-         (gpios.irq == GPIO_IS_NOT_CONFIGURED || GPIO_IS_VALID_INPUT(gpios.irq)) &&
-         (gpios.rst == GPIO_IS_NOT_CONFIGURED || GPIO_IS_VALID_OUTPUT(gpios.rst));
+        return GPIO_IS_VALID_OUTPUT(config.clk) &&
+              GPIO_IS_VALID_OUTPUT(config.mosi) &&
+              GPIO_IS_VALID_INPUT(config.miso) &&
+              GPIO_IS_VALID_OUTPUT(config.cs) &&
+              (config.irq == GPIO_IS_NOT_CONFIGURED || GPIO_IS_VALID_INPUT(config.irq)) &&
+              (config.rst == GPIO_IS_NOT_CONFIGURED || GPIO_IS_VALID_OUTPUT(config.rst));
+      }
+    #endif
+
+    #if CONFIG_ETH_USE_ESP32_EMAC && CONFIG_IDF_TARGET_ESP32
+      if (src.ethernet.type == EthernetType::LAN8720) {
+        const auto& config = src.ethernet.lan8720;
+        static const uint8_t clockGpios[] = {0, 0, 16, 17}; // eth_clock_mode_t order
+
+        if (config.phyAddr > 31 || config.clockMode >= sizeof(clockGpios)) {
+          return false;
+        }
+
+        const auto clockGpio = clockGpios[config.clockMode];
+        const auto isControlGpio = [clockGpio](uint8_t gpio) {
+          // The ESP32 reserves the RMII data lines and the selected reference clock.
+          return GPIO_IS_VALID_OUTPUT(gpio) && gpio != clockGpio &&
+                 gpio != ETH_RMII_TX_EN && gpio != ETH_RMII_TX0 && gpio != ETH_RMII_TX1 &&
+                 gpio != ETH_RMII_CRS_DV && gpio != ETH_RMII_RX0 && gpio != ETH_RMII_RX1_EN;
+        };
+
+        return isControlGpio(config.mdc) && isControlGpio(config.mdio) &&
+               (config.power == GPIO_IS_NOT_CONFIGURED || isControlGpio(config.power)) &&
+               config.mdc != config.mdio && config.power != config.mdc && config.power != config.mdio;
+      }
+    #endif
   #else
-  (void)config;
-  return false;
+    (void)src;
   #endif
+
+  return false;
 }
 
 bool isNetworkInterfaceStarted(NetworkMode mode) {
@@ -557,13 +585,18 @@ static bool stopEthernet() {
     return false;
   }
 
-  // end() removes the device, but leaves the SPI bus with its previous GPIOs.
-  const esp_err_t result = spi_bus_free(SPI2_HOST);
-  if (result != ESP_OK && result != ESP_ERR_INVALID_STATE) {
-    ESP_LOGE(L_NETWORK, "Failed release Ethernet SPI bus: %s", esp_err_to_name(result));
-    return false;
+  #if CONFIG_ETH_USE_SPI_ETHERNET && CONFIG_ETH_SPI_ETHERNET_W5500
+  // SPI bus free
+  if (ethType == ETH_PHY_W5500) {
+    const esp_err_t result = spi_bus_free(SPI2_HOST);
+    if (result != ESP_OK && result != ESP_ERR_INVALID_STATE) {
+      ESP_LOGE(L_NETWORK, "Failed release Ethernet SPI bus: %s", esp_err_to_name(result));
+      return false;
+    }
   }
+  #endif
 
+  ethType = ETH_PHY_MAX;
   postInterfaceStopped(ARDUINO_EVENT_ETH_STOP);
   return true;
 }
@@ -583,27 +616,47 @@ static bool configureEthernet() {
 }
 
 static bool startEthernet() {
-  if ((ETH.handle() != nullptr || ETH.netif() != nullptr) && !stopEthernet()) {
-    return false;
+  // A previous begin() can leave driver resources allocated.
+  if (ethType != ETH_PHY_MAX || ETH.handle() != nullptr || ETH.netif() != nullptr) {
+    // Release them before starting the next driver.
+    if (!stopEthernet()) {
+      return false;
+    }
   }
 
-  const auto& gpios = networkSettings.ethernet.w5500;
-  ESP_LOGI(L_NETWORK, "Initialize W5500 Ethernet");
-  const bool initialized = ETH.begin(
-    ETH_PHY_W5500,
-    1,
-    gpios.cs,
-    gpios.irq == GPIO_IS_NOT_CONFIGURED ? -1 : gpios.irq, // optionally
-    gpios.rst == GPIO_IS_NOT_CONFIGURED ? -1 : gpios.rst, // optionally
-    SPI2_HOST,
-    gpios.clk,
-    gpios.miso,
-    gpios.mosi,
-    12
-  );
+  bool initialized = false;
+  const auto type = networkSettings.ethernet.type;
+  #if CONFIG_ETH_USE_SPI_ETHERNET && CONFIG_ETH_SPI_ETHERNET_W5500
+  if (type == EthernetType::W5500) {
+    const auto& config = networkSettings.ethernet.w5500;
+    ESP_LOGI(L_NETWORK, "Initializing W5500 driver...");
+
+    ethType = ETH_PHY_W5500;
+    initialized = ETH.begin(
+      ETH_PHY_W5500, 1, config.cs,
+      config.irq == GPIO_IS_NOT_CONFIGURED ? -1 : config.irq,
+      config.rst == GPIO_IS_NOT_CONFIGURED ? -1 : config.rst,
+      SPI2_HOST, config.clk, config.miso, config.mosi, 12
+    );
+  }
+  #endif
+
+  #if CONFIG_ETH_USE_ESP32_EMAC && CONFIG_IDF_TARGET_ESP32
+  if (type == EthernetType::LAN8720) {
+    const auto& config = networkSettings.ethernet.lan8720;
+    ESP_LOGI(L_NETWORK, "Initializing LAN8720 driver...");
+
+    ethType = ETH_PHY_LAN8720;
+    initialized = ETH.begin(
+      ETH_PHY_LAN8720, config.phyAddr, config.mdc, config.mdio,
+      config.power == GPIO_IS_NOT_CONFIGURED ? -1 : config.power,
+      static_cast<eth_clock_mode_t>(config.clockMode)
+    );
+  }
+  #endif
 
   if (!initialized) {
-    ESP_LOGE(L_NETWORK, "W5500 initialization failed, check GPIOs and wiring");
+    ESP_LOGE(L_NETWORK, "Ethernet initialization failed!");
     stopEthernet();
     return false;
   }
@@ -1120,7 +1173,7 @@ static Task networkTask("Network", [](void*) {
     return;
   }
 
-  if (networkSettings.type == NetworkMode::ETH && !isEthernetConfigured()) {
+  if (networkSettings.type == NetworkMode::ETH && !isEthernetConfigValid()) {
     #if USE_ETHERNET
     if (ethStarted.load()) {
       stopEthernet();
