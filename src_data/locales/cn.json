@@ -170,14 +170,18 @@
 
       "ethernet": {
         "unavailable": "此固件版本不支持以太网。",
-        "notConfigured": "配置全部六个 GPIO 引脚以使用以太网。",
+        "controller": "以太网控制器",
         "clk": "SPI clock GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
         "cs": "SPI CS GPIO",
         "irq": "Interrupt GPIO",
         "rst": "Reset GPIO",
-        "note": "W5500 SPI 接线"
+        "phyAddr": "PHY 地址",
+        "clockMode": "RMII 时钟",
+        "mdc": "MDC GPIO",
+        "mdio": "MDIO GPIO",
+        "power": "电源/复位 GPIO（可选）"
       },
       "wifi": {
         "ssid": "SSID",
