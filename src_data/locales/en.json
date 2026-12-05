@@ -284,6 +284,12 @@
         "notConfigured": "Not configured"
       },
       "gpio": "GPIO",
+      "token": {
+        "title": "API token",
+        "note": "Lets a device set the value of this sensor only, without the portal password: <code>Authorization: Bearer &lt;token&gt;</code> for <code>POST /api/sensor/value?id=N</code>.",
+        "reset": "Reset all tokens",
+        "resetConfirm": "Tokens of all sensors will change. Continue?"
+      },
       "address": {
         "title": "Sensor address",
         "note": "For auto detection of DALLAS sensors leave it at default, for BLE devices need a MAC address"

@@ -141,6 +141,15 @@
                 </label>
               </div>
 
+              <div class="token hidden">
+                <label>
+                  <span data-i18n>sensors.token.title</span>
+                  <input type="text" class="token-value" readonly>
+                  <small data-i18n>sensors.token.note</small>
+                </label>
+                <button type="button" class="secondary token-reset" data-i18n>sensors.token.reset</button>
+              </div>
+
               <hr class="correction" />
 
               <details class="correction">
@@ -252,11 +261,56 @@
             };
 
             sensorForm.action = sensorForm.action.replace("{id}", sensorId);
+
+            const loadToken = async () => {
+              try {
+                const response = await fetch(`/api/sensor/token?id=${sensorId}`, {
+                  cache: "no-cache",
+                  credentials: "include"
+                });
+
+                if (response.ok) {
+                  sensorForm.querySelector(".token-value").value = (await response.json()).token;
+                }
+
+              } catch (error) {
+                console.log(error);
+              }
+            };
+
+            sensorForm.querySelector(".token-reset").addEventListener("click", async () => {
+              if (!confirm(i18n("sensors.token.resetConfirm"))) {
+                return;
+              }
+
+              try {
+                const response = await fetch("/api/sensor/token/reset", {
+                  method: "POST",
+                  cache: "no-cache",
+                  credentials: "include"
+                });
+
+                if (response.ok) {
+                  await loadToken();
+                }
+
+              } catch (error) {
+                console.log(error);
+              }
+            });
             sensorForm.querySelector("[name='type']").addEventListener("change", async (event) => {
               const gpio = sensorForm.querySelector("[name='gpio']");
               const address = sensorForm.querySelector("[name='address']");
               const parentGpio = gpio.parentElement;
               const parentAddress = address.parentElement;
+
+              if (parseInt(event.target.value) === 254) {
+                show(".token", sensorForm);
+                await loadToken();
+
+              } else {
+                hide(".token", sensorForm);
+              }
 
               switch(parseInt(event.target.value)) {
                 // heating setpoint, manual
