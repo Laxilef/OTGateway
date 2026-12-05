@@ -172,7 +172,8 @@ static void routes() {
   });
 
   // Serve index page
-  webServer->serveStatic("/index.html", LittleFS, "/pages/index.html", PORTAL_CACHE);
+  webServer->serveStatic("/index.html", LittleFS, "/pages/index.html", PORTAL_CACHE)
+    .addMiddleware(&authMiddleware);
 
   // Serve dashboard page
   webServer->serveStatic("/dashboard.html", LittleFS, "/pages/dashboard.html", PORTAL_CACHE)
@@ -204,7 +205,9 @@ static void routes() {
     ESP_LOGD(L_PORTAL_WEBSERVER, "Page not found, uri: %s", url.c_str());
 
     if (url.equals("/index.html")) {
-      request->send(200, "text/plain", "The file system is not flashed!");
+      authMiddleware.run(request, [request]() {
+        request->send(200, "text/plain", "The file system is not flashed!");
+      });
 
     } else if (getNetworkState(NetworkMode::AP) == NetworkState::PORTAL_STARTED && getRequestInterface(request) == RequestInterface::AP) {
       onCaptivePortal(request);
@@ -1005,7 +1008,7 @@ static void restApi() {
     // Send response
     response->setLength();
     request->send(response);
-  });
+  }).addMiddleware(&authMiddleware);
 
   // Set vars
   auto& varsHandler = webServer->on("/api/vars", HTTP_POST, [](AsyncWebServerRequest *request, JsonVariant &requestDoc) {
@@ -1111,7 +1114,7 @@ static void restApi() {
     // Send response
     response->setLength();
     request->send(response);
-  });
+  }).addMiddleware(&authMiddleware);
 
   // Get coredump
   webServer->on("/api/coredump", HTTP_GET, [](AsyncWebServerRequest* request) {
