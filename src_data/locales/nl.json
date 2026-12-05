@@ -591,7 +591,7 @@
         }
       },
       "note": {
-        "disclaimer1": "Na een succesvolle upgrade van het bestandssysteem worden ALLE instellingen teruggezet naar de standaardwaarden! Sla een back-up op voordat u gaat upgraden.",
+        "disclaimer1": "Na de upgrade van het bestandssysteem worden ALLE instellingen behalve de netwerkinstellingen teruggezet naar de standaardwaarden! Maak VÓÓR de upgrade een back-up.",
         "disclaimer2": "Na een succesvolle upgrade zal het apparaat automatisch herstarten na 15 seconden."
       },
       "settingsFile": "Instellingenbestand",
