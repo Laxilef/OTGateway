@@ -366,7 +366,13 @@
         "login": "Login",
         "password": "Password",
         "auth": "Richiede autenticazione",
-        "mdns": "Usa mDNS"
+        "mdns": "Usa mDNS",
+        "apiToken": {
+          "title": "API token",
+          "note": "Lets a device push sensor values without the portal password: <code>Authorization: Bearer &lt;token&gt;</code> for <code>POST /api/sensor/value?id=N</code>. Works only for this endpoint.",
+          "regenerate": "Regenerate token",
+          "regenerateConfirm": "The current token will stop working. Continue?"
+        }
       },
       "system": {
         "unit": "Unità di misura",

@@ -64,6 +64,13 @@
                 <input type="checkbox" name="mdns" value="true">
                 <span data-i18n>settings.portal.mdns</span>
               </label>
+
+              <label>
+                <span data-i18n>settings.portal.apiToken.title</span>
+                <input type="text" id="portal-api-token" readonly>
+                <small data-i18n>settings.portal.apiToken.note</small>
+              </label>
+              <button type="button" class="secondary" id="portal-api-token-regenerate" data-i18n>settings.portal.apiToken.regenerate</button>
               <br />
 
               <button type="submit" data-i18n>button.save</button>
@@ -1185,6 +1192,7 @@
             setInputValue("[name='login']", data.portal.login, {}, form);
             setInputValue("[name='password']", data.portal.password, {}, form);
             setCheckboxValue("[name='mdns']", data.portal.mdns, form);
+            form.querySelector("#portal-api-token").value = data.portal.api_token ?? '';
 
           } else if (section === 'opentherm') {
             setInputValue("[name='in_gpio']", data.opentherm.in_gpio < 255 ? data.opentherm.in_gpio : '', {}, form);
@@ -1507,6 +1515,32 @@
         };
 
         setupSettingsForm('#portal-settings', ['login', 'password']);
+
+        document.querySelector('#portal-api-token-regenerate').addEventListener('click', async (event) => {
+          if (!confirm(i18n("settings.portal.apiToken.regenerateConfirm"))) {
+            return;
+          }
+
+          const button = event.currentTarget;
+          button.setAttribute('aria-busy', true);
+          try {
+            const response = await fetch("/api/portal/token/regenerate", {
+              method: "POST",
+              cache: "no-cache",
+              credentials: "include"
+            });
+
+            if (response.ok) {
+              document.querySelector('#portal-api-token').value = (await response.json()).api_token;
+            }
+
+          } catch (error) {
+            console.log(error);
+
+          } finally {
+            button.removeAttribute('aria-busy');
+          }
+        });
         setupSettingsForm('#system-settings', ['ntp.server', 'ntp.timezone']);
         setupSettingsForm('#heating-settings');
         setupSettingsForm('#dhw-settings');

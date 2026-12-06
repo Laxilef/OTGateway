@@ -30,6 +30,8 @@ extern Settings settings;
 extern Sensors::Settings sensorsSettings[SENSORS_AMOUNT];
 void initConfig();
 void saveSettingsNow();
+const char* getApiToken();
+bool regenerateApiToken();
 void requestSaveNetworkSettings();
 void requestSaveSettings();
 // Call after releasing lifecycle, MQTT queue and Sensors data locks.

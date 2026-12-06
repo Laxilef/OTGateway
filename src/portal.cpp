@@ -142,6 +142,44 @@ static AsyncMiddlewareFunction authMiddleware([](AsyncWebServerRequest *request,
   return request->requestAuthentication(AsyncAuthType::AUTH_BASIC, PROJECT_NAME, "Authentication failed");
 });
 
+static constexpr char BEARER_PREFIX[] = "Bearer ";
+
+// Checks "Authorization: Bearer <API token>".
+static bool isApiTokenRequest(AsyncWebServerRequest* request) {
+  if (!request->hasHeader("Authorization")) {
+    return false;
+  }
+
+  const String& header = request->getHeader("Authorization")->value();
+  const size_t prefixLength = sizeof(BEARER_PREFIX) - 1;
+  const char* token = getApiToken();
+  const size_t tokenLength = strlen(token);
+  if (!tokenLength || header.length() != prefixLength + tokenLength || !header.startsWith(BEARER_PREFIX)) {
+    return false;
+  }
+
+  // Compare without an early exit.
+  uint8_t diff = 0;
+  for (size_t i = 0; i < tokenLength; i++) {
+    diff |= tolower(static_cast<unsigned char>(header[prefixLength + i])) ^ token[i];
+  }
+
+  return diff == 0;
+}
+
+// Setting a sensor value also accepts the API token, so a device needs no portal password.
+static AsyncMiddlewareFunction sensorValueAuthMiddleware([](AsyncWebServerRequest *request, ArMiddlewareNext next) {
+  if (!isAuthenticationRequired(request) || isApiTokenRequest(request)) {
+    return next();
+  }
+
+  if (request->authenticate(settings.portal.login, settings.portal.password, PROJECT_NAME)) {
+    return next();
+  }
+
+  return request->requestAuthentication(AsyncAuthType::AUTH_BASIC, PROJECT_NAME, "Authentication failed");
+});
+
 static void initWebSerial() {
   // Register before System starts. Unbuffered WebSerial preserves newlines inside each record.
   webSerial = new WebSerial();
@@ -917,7 +955,7 @@ static void restApi() {
     request->send(response);
   });
   sensorValueHandler.setMaxContentLength(64);
-  sensorValueHandler.addMiddleware(&authMiddleware);
+  sensorValueHandler.addMiddleware(&sensorValueAuthMiddleware);
 
 
   // Set sensor value (form)
@@ -987,6 +1025,24 @@ static void restApi() {
     toJson(sensor->settings, sensor->result, response->getRoot());
 
     // Send response
+    response->setLength();
+    response->setCode(201);
+    request->send(response);
+  }).addMiddleware(&sensorValueAuthMiddleware);
+
+
+  // Regenerate the API token, revoking the old one
+  webServer->on(AsyncURIMatcher::exact("/api/portal/token/regenerate"), HTTP_POST, [](AsyncWebServerRequest *request) {
+    if (upgrading || restartTask.scheduled() || restartTask.active()) {
+      return request->send(503);
+    }
+
+    if (!regenerateApiToken()) {
+      return request->send(500);
+    }
+
+    auto *response = new AsyncJsonResponse();
+    response->getRoot()[S_API_TOKEN] = getApiToken();
     response->setLength();
     response->setCode(201);
     request->send(response);
