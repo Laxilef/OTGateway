@@ -54,11 +54,11 @@ namespace NvsNetworkKeys {
     }
 
     namespace lan8720 {
-      static const char mdc[] = "eth.8720.mdc";
-      static const char mdio[] = "eth.8720.mdio";
-      static const char power[] = "eth.8720.pwr";
-      static const char phyAddr[] = "eth.8720.addr";
-      static const char clockMode[] = "eth.8720.clkm";
+      static const char mdc[] = "eth.l8720.mdc";
+      static const char mdio[] = "eth.l8720.mdio";
+      static const char power[] = "eth.l8720.pwr";
+      static const char phyAddr[] = "eth.l8720.addr";
+      static const char clockMode[] = "eth.l8720.clkm";
     }
   }
 }
