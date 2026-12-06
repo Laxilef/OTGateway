@@ -538,7 +538,7 @@ static bool startNetworkConnection() {
     ESP_LOGE(L_NETWORK, "Set hostname '%s': fail", networkSettings.hostname);
   }
 
-  if (networkSettings.useDhcp) {
+  if (networkSettings.staticConfig.dhcp) {
     if (!WiFi.STA.config()) {
       return false;
     }
@@ -603,7 +603,7 @@ static bool stopEthernet() {
 
 static bool configureEthernet() {
   ETH.setHostname(networkSettings.hostname);
-  if (networkSettings.useDhcp) {
+  if (networkSettings.staticConfig.dhcp) {
     return ETH.config();
   }
 

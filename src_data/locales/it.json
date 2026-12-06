@@ -596,7 +596,7 @@
         }
       },
       "note": {
-        "disclaimer1": "Dopo un aggiornamento riuscito del filesystem, tutte le impostazioni sono impostate di default! Salva un backup prima di aggiornare.",
+        "disclaimer1": "Dopo l'upgrade del filesystem, TUTTE le impostazioni tranne quelle di rete verranno ripristinate ai valori predefiniti! Crea una copia di backup PRIMA dell'upgrade.",
         "disclaimer2": "Dopo un aggiornamento riuscito, il sistema viene automaticamente riavviato dopo 15 secondi."
       },
       "settingsFile": "Settings file",

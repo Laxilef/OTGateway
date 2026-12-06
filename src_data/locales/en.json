@@ -596,7 +596,7 @@
         }
       },
       "note": {
-        "disclaimer1": "After a successful upgrade the filesystem, ALL settings will be reset to default values! Save backup before upgrading.",
+        "disclaimer1": "A filesystem upgrade resets ALL settings except network settings to their defaults! Create a backup BEFORE upgrading.",
         "disclaimer2": "After a successful upgrade, the device will automatically reboot after 15 seconds."
       },
       "settingsFile": "Settings file",

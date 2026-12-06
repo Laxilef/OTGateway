@@ -63,7 +63,7 @@
               <div>
                 <fieldset>
                   <label>
-                    <input type="checkbox" name="use_dhcp" value="true">
+                    <input type="checkbox" name="static_config[dhcp]" value="true">
                     <span data-i18n>network.params.dhcp</span>
                   </label>
                 </fieldset>
@@ -482,7 +482,7 @@
         const fillNetworkSettings = (settings) => {
           setSelectValue("[name='type']", ethernetType.disabled ? 2 : settings.type);
           setInputValue("[name='hostname']", settings.hostname);
-          setCheckboxValue("[name='use_dhcp']", settings.use_dhcp);
+          setCheckboxValue("[name='static_config[dhcp]']", settings.static_config.dhcp);
           for (const field of ['ip', 'gateway', 'subnet', 'dns']) {
             setInputValue(`[name='static_config[${field}]']`, settings.static_config[field]);
           }

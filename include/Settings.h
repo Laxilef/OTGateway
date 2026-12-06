@@ -8,9 +8,9 @@
 
 struct NetworkSettings {
   char hostname[25] = DEFAULT_HOSTNAME;
-  bool useDhcp = true;
 
   struct {
+    bool dhcp = true;
     char ip[16] = "192.168.0.100";
     char gateway[16] = "192.168.0.1";
     char subnet[16] = "255.255.255.0";
