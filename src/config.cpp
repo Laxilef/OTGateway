@@ -164,7 +164,7 @@ static bool readFromNvs(NetworkSettings& dst) {
   prefs.getString(NvsNetworkKeys::hostname, dst.hostname, sizeof(dst.hostname));
 
   // IPv4 addressing
-  dst.useDhcp = prefs.getBool(NvsNetworkKeys::staticConfig::dhcp, dst.useDhcp);
+  dst.staticConfig.dhcp = prefs.getBool(NvsNetworkKeys::staticConfig::dhcp, dst.staticConfig.dhcp);
   prefs.getString(NvsNetworkKeys::staticConfig::ip, dst.staticConfig.ip, sizeof(dst.staticConfig.ip));
   prefs.getString(NvsNetworkKeys::staticConfig::gateway, dst.staticConfig.gateway, sizeof(dst.staticConfig.gateway));
   prefs.getString(NvsNetworkKeys::staticConfig::subnet, dst.staticConfig.subnet, sizeof(dst.staticConfig.subnet));
@@ -222,7 +222,7 @@ static bool writeToNvs(const NetworkSettings& src) {
   result &= putString(NvsNetworkKeys::hostname, src.hostname);
 
   // IPv4 addressing
-  result &= prefs.putBool(NvsNetworkKeys::staticConfig::dhcp, src.useDhcp) != 0;
+  result &= prefs.putBool(NvsNetworkKeys::staticConfig::dhcp, src.staticConfig.dhcp) != 0;
   result &= putString(NvsNetworkKeys::staticConfig::ip, src.staticConfig.ip);
   result &= putString(NvsNetworkKeys::staticConfig::gateway, src.staticConfig.gateway);
   result &= putString(NvsNetworkKeys::staticConfig::subnet, src.staticConfig.subnet);
@@ -614,11 +614,12 @@ static bool isHostnameValid(const char* value) {
 JsonVariant toJson(const NetworkSettings& src, JsonVariant dst) {
   dst[S_HOSTNAME] = src.hostname;
 
-  dst[S_USE_DHCP] = src.useDhcp;
-  dst[S_STATIC_CONFIG][S_IP] = src.staticConfig.ip;
-  dst[S_STATIC_CONFIG][S_GATEWAY] = src.staticConfig.gateway;
-  dst[S_STATIC_CONFIG][S_SUBNET] = src.staticConfig.subnet;
-  dst[S_STATIC_CONFIG][S_DNS] = src.staticConfig.dns;
+  auto staticConfig = dst[S_STATIC_CONFIG].to<JsonObject>();
+  staticConfig[S_DHCP] = src.staticConfig.dhcp;
+  staticConfig[S_IP] = src.staticConfig.ip;
+  staticConfig[S_GATEWAY] = src.staticConfig.gateway;
+  staticConfig[S_SUBNET] = src.staticConfig.subnet;
+  staticConfig[S_DNS] = src.staticConfig.dns;
 
   auto wifi = dst[S_WIFI].to<JsonObject>();
   wifi[S_AP][S_SSID] = src.wifi.ap.ssid;
@@ -677,21 +678,20 @@ SettingResult fromJson(JsonVariantConst src, NetworkSettings& dst) {
     }
   }
 
-  // use dhcp
-  if (src[S_USE_DHCP].is<bool>()) {
-    const auto value = src[S_USE_DHCP].as<bool>();
+  // static config
+  const auto staticConfig = src[S_STATIC_CONFIG];
+  if (staticConfig[S_DHCP].is<bool>()) {
+    const auto value = staticConfig[S_DHCP].as<bool>();
     result.accepted = true;
 
-    if (value != dst.useDhcp) {
-      dst.useDhcp = value;
+    if (value != dst.staticConfig.dhcp) {
+      dst.staticConfig.dhcp = value;
       result.changed = true;
     }
   }
 
-
-  // static config
-  if (src[S_STATIC_CONFIG][S_IP].is<JsonString>()) {
-    const JsonString value = src[S_STATIC_CONFIG][S_IP].as<JsonString>();
+  if (staticConfig[S_IP].is<JsonString>()) {
+    const JsonString value = staticConfig[S_IP].as<JsonString>();
 
     if (strlen(value.c_str()) == value.size()) {
       if (value.size() < sizeof(dst.staticConfig.ip)) {
@@ -704,8 +704,8 @@ SettingResult fromJson(JsonVariantConst src, NetworkSettings& dst) {
     }
   }
 
-  if (src[S_STATIC_CONFIG][S_GATEWAY].is<JsonString>()) {
-    const JsonString value = src[S_STATIC_CONFIG][S_GATEWAY].as<JsonString>();
+  if (staticConfig[S_GATEWAY].is<JsonString>()) {
+    const JsonString value = staticConfig[S_GATEWAY].as<JsonString>();
 
     if (strlen(value.c_str()) == value.size()) {
       if (value.size() < sizeof(dst.staticConfig.gateway)) {
@@ -718,8 +718,8 @@ SettingResult fromJson(JsonVariantConst src, NetworkSettings& dst) {
     }
   }
 
-  if (src[S_STATIC_CONFIG][S_SUBNET].is<JsonString>()) {
-    const JsonString value = src[S_STATIC_CONFIG][S_SUBNET].as<JsonString>();
+  if (staticConfig[S_SUBNET].is<JsonString>()) {
+    const JsonString value = staticConfig[S_SUBNET].as<JsonString>();
 
     if (strlen(value.c_str()) == value.size()) {
       if (value.size() < sizeof(dst.staticConfig.subnet)) {
@@ -732,8 +732,8 @@ SettingResult fromJson(JsonVariantConst src, NetworkSettings& dst) {
     }
   }
 
-  if (src[S_STATIC_CONFIG][S_DNS].is<JsonString>()) {
-    const JsonString value = src[S_STATIC_CONFIG][S_DNS].as<JsonString>();
+  if (staticConfig[S_DNS].is<JsonString>()) {
+    const JsonString value = staticConfig[S_DNS].as<JsonString>();
 
     if (strlen(value.c_str()) == value.size()) {
       if (value.size() < sizeof(dst.staticConfig.dns)) {

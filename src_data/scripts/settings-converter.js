@@ -161,6 +161,12 @@ const convertLegacyBackup = (data) => {
       }
       delete ethernet.gpio;
     }
+
+    // 2.0.0 and 2.0.1 to the nested DHCP format: move network.use_dhcp to network.static_config.dhcp.
+    if (Object.prototype.hasOwnProperty.call(network, 'use_dhcp')) {
+      network.static_config = {dhcp: network.use_dhcp, ...network.static_config};
+      delete network.use_dhcp;
+    }
   }
 
   return result;

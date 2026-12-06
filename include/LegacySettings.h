@@ -14,7 +14,7 @@ namespace LegacySettings {
     // Keep the old FileData layout independent of the current NetworkSettings.
     struct {
       char hostname[25];
-      uint8_t useDhcp;
+      uint8_t dhcp;
       char ip[16], gateway[16], subnet[16], dns[16];
       struct {
         char ssid[33];
@@ -57,7 +57,7 @@ namespace LegacySettings {
 
     // Main network settings
     NetworkSettings data;
-    data.useDhcp = record.useDhcp != 0;
+    data.staticConfig.dhcp = record.dhcp != 0;
     data.wifi.ap.channel = record.ap.channel;
     data.wifi.sta.channel = record.sta.channel;
 
