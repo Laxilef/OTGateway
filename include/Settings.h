@@ -8,6 +8,7 @@
 
 struct NetworkSettings {
   char hostname[25] = DEFAULT_HOSTNAME;
+  NetworkMode type = NetworkMode::STA;
 
   struct {
     bool dhcp = true;
@@ -51,8 +52,6 @@ struct NetworkSettings {
       uint8_t clockMode = 0; // External REF_CLK on GPIO0.
     } lan8720;
   } ethernet;
-
-  NetworkMode type = NetworkMode::STA;
 };
 
 struct SystemSettings {

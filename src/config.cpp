@@ -163,6 +163,9 @@ static bool readFromNvs(NetworkSettings& dst) {
   // Hostname
   prefs.getString(NvsNetworkKeys::hostname, dst.hostname, sizeof(dst.hostname));
 
+  // Network mode
+  dst.type = static_cast<NetworkMode>(prefs.getUChar(NvsNetworkKeys::type, static_cast<uint8_t>(dst.type)));
+
   // IPv4 addressing
   dst.staticConfig.dhcp = prefs.getBool(NvsNetworkKeys::staticConfig::dhcp, dst.staticConfig.dhcp);
   prefs.getString(NvsNetworkKeys::staticConfig::ip, dst.staticConfig.ip, sizeof(dst.staticConfig.ip));
@@ -198,9 +201,6 @@ static bool readFromNvs(NetworkSettings& dst) {
   dst.ethernet.lan8720.phyAddr = prefs.getUChar(NvsNetworkKeys::ethernet::lan8720::phyAddr, dst.ethernet.lan8720.phyAddr);
   dst.ethernet.lan8720.clockMode = prefs.getUChar(NvsNetworkKeys::ethernet::lan8720::clockMode, dst.ethernet.lan8720.clockMode);
 
-  // Network mode
-  dst.type = static_cast<NetworkMode>(prefs.getUChar(NvsNetworkKeys::type, static_cast<uint8_t>(dst.type)));
-
   return true;
 }
 
@@ -220,6 +220,9 @@ static bool writeToNvs(const NetworkSettings& src) {
 
   // Hostname
   result &= putString(NvsNetworkKeys::hostname, src.hostname);
+
+  // Network mode
+  result &= prefs.putUChar(NvsNetworkKeys::type, static_cast<uint8_t>(src.type)) != 0;
 
   // IPv4 addressing
   result &= prefs.putBool(NvsNetworkKeys::staticConfig::dhcp, src.staticConfig.dhcp) != 0;
@@ -255,9 +258,6 @@ static bool writeToNvs(const NetworkSettings& src) {
   result &= prefs.putUChar(NvsNetworkKeys::ethernet::lan8720::power, src.ethernet.lan8720.power) != 0;
   result &= prefs.putUChar(NvsNetworkKeys::ethernet::lan8720::phyAddr, src.ethernet.lan8720.phyAddr) != 0;
   result &= prefs.putUChar(NvsNetworkKeys::ethernet::lan8720::clockMode, src.ethernet.lan8720.clockMode) != 0;
-
-  // Network mode
-  result &= prefs.putUChar(NvsNetworkKeys::type, static_cast<uint8_t>(src.type)) != 0;
 
   return result;
 }
@@ -613,6 +613,7 @@ static bool isHostnameValid(const char* value) {
 
 JsonVariant toJson(const NetworkSettings& src, JsonVariant dst) {
   dst[S_HOSTNAME] = src.hostname;
+  dst[S_TYPE] = static_cast<uint8_t>(src.type);
 
   auto staticConfig = dst[S_STATIC_CONFIG].to<JsonObject>();
   staticConfig[S_DHCP] = src.staticConfig.dhcp;
@@ -654,8 +655,6 @@ JsonVariant toJson(const NetworkSettings& src, JsonVariant dst) {
     #endif
   #endif
 
-  dst[S_TYPE] = static_cast<uint8_t>(src.type);
-
   return dst;
 }
 
@@ -674,6 +673,24 @@ SettingResult fromJson(JsonVariantConst src, NetworkSettings& dst) {
           strcpy(dst.hostname, value.c_str());
           result.changed = true;
         }
+      }
+    }
+  }
+
+  // type
+  if (src[S_TYPE].is<uint8_t>()) {
+    const auto value = static_cast<NetworkMode>(src[S_TYPE].as<uint8_t>());
+
+    bool valid = value == NetworkMode::STA;
+    #if USE_ETHERNET
+      valid |= value == NetworkMode::ETH;
+    #endif
+
+    if (valid) {
+      result.accepted = true;
+      if (value != dst.type) {
+        dst.type = value;
+        result.changed = true;
       }
     }
   }
@@ -898,23 +915,6 @@ SettingResult fromJson(JsonVariantConst src, NetworkSettings& dst) {
       }
     #endif
   #endif
-
-  if (src[S_TYPE].is<uint8_t>()) {
-    const auto value = static_cast<NetworkMode>(src[S_TYPE].as<uint8_t>());
-
-    bool valid = value == NetworkMode::STA;
-    #if USE_ETHERNET
-      valid |= value == NetworkMode::ETH;
-    #endif
-
-    if (valid) {
-      result.accepted = true;
-      if (value != dst.type) {
-        dst.type = value;
-        result.changed = true;
-      }
-    }
-  }
 
   return result;
 }

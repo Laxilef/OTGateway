@@ -1082,10 +1082,6 @@ static void restApi() {
     auto *response = new AsyncJsonResponse();
     auto& doc = response->getRoot();
 
-    #if USE_ETHERNET
-    doc[S_FEATURES][S_ETHERNET] = true;
-    #endif
-
     // Add system information
     auto docSystem = doc[S_SYSTEM].to<JsonObject>();
     docSystem[S_RESET_REASON] = getResetReason();

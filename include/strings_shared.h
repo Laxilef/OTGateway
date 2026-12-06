@@ -88,7 +88,6 @@ inline const char S_EXTERNAL_PUMP[]                        = "ext_pump";
 inline const char S_FACTOR[]                               = "factor";
 inline const char S_FALSE[]                                = "false";
 inline const char S_FAULT[]                                = "fault";
-inline const char S_FEATURES[]                             = "features";
 inline const char S_FREEZE_PROTECTION[]                    = "freeze_protection";
 inline const char S_FREEZING[]                             = "freezing";
 inline const char S_FILTERING[]                            = "filtering";
