@@ -37,6 +37,7 @@ inline const char S_ADDRESS[]                              = "address";
 inline const char S_ANTI_STUCK_INTERVAL[]                  = "antistuck_interval";
 inline const char S_ANTI_STUCK_TIME[]                      = "antistuck_time";
 inline const char S_AP[]                                   = "ap";
+inline const char S_API_TOKEN[]                            = "api_token";
 inline const char S_APP_VERSION[]                          = "app_version";
 inline const char S_AUTH[]                                 = "auth";
 inline const char S_AUTO_DIAG_RESET[]                      = "auto_diag_reset";
