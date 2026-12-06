@@ -747,11 +747,8 @@ SettingResult fromJson(JsonVariantConst src, NetworkSettings& dst) {
   }
 
 
-  const auto wifi = src[S_WIFI];
-  const auto ap = wifi[S_AP];
-  const auto sta = wifi[S_STA];
-
   // ap
+  const auto ap = src[S_WIFI][S_AP];
   if (ap[S_SSID].is<JsonString>()) {
     const JsonString value = ap[S_SSID].as<JsonString>();
 
@@ -795,6 +792,7 @@ SettingResult fromJson(JsonVariantConst src, NetworkSettings& dst) {
 
 
   // sta
+  const auto sta = src[S_WIFI][S_STA];
   if (sta[S_SSID].is<JsonString>()) {
     const JsonString value = sta[S_SSID].as<JsonString>();
 
