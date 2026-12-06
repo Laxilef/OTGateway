@@ -141,6 +141,22 @@
                 </label>
               </div>
 
+              <div class="token hidden">
+                <label>
+                  <input type="checkbox" class="token-own">
+                  <span data-i18n>sensors.token.own</span>
+                </label>
+                <small data-i18n>sensors.token.note</small>
+
+                <div class="token-details hidden">
+                  <label>
+                    <span data-i18n>sensors.token.title</span>
+                    <input type="text" class="token-value" readonly>
+                  </label>
+                  <button type="button" class="secondary token-reset" data-i18n>sensors.token.reset</button>
+                </div>
+              </div>
+
               <hr class="correction" />
 
               <details class="correction">
@@ -252,11 +268,62 @@
             };
 
             sensorForm.action = sensorForm.action.replace("{id}", sensorId);
+
+            const showToken = (data) => {
+              sensorForm.querySelector(".token-own").checked = data.own;
+              sensorForm.querySelector(".token-value").value = data.token ?? "";
+              if (data.own) {
+                show(".token-details", sensorForm);
+              } else {
+                hide(".token-details", sensorForm);
+              }
+            };
+
+            const tokenRequest = async (url, options = {}) => {
+              try {
+                const response = await fetch(url, {cache: "no-cache", credentials: "include", ...options});
+                if (response.ok && response.status !== 204) {
+                  showToken(await response.json());
+                }
+
+                return response.ok;
+
+              } catch (error) {
+                console.log(error);
+                return false;
+              }
+            };
+
+            const loadToken = () => tokenRequest(`/api/sensor/token?id=${sensorId}`);
+
+            sensorForm.querySelector(".token-own").addEventListener("change", async (event) => {
+              if (!await tokenRequest(`/api/sensor/token?id=${sensorId}&own=${event.target.checked}`, {method: "POST"})) {
+                await loadToken();
+              }
+            });
+
+            sensorForm.querySelector(".token-reset").addEventListener("click", async () => {
+              if (!confirm(i18n("sensors.token.resetConfirm"))) {
+                return;
+              }
+
+              if (await tokenRequest("/api/sensor/token/reset", {method: "POST"})) {
+                await loadToken();
+              }
+            });
             sensorForm.querySelector("[name='type']").addEventListener("change", async (event) => {
               const gpio = sensorForm.querySelector("[name='gpio']");
               const address = sensorForm.querySelector("[name='address']");
               const parentGpio = gpio.parentElement;
               const parentAddress = address.parentElement;
+
+              if (parseInt(event.target.value) === 254) {
+                show(".token", sensorForm);
+                await loadToken();
+
+              } else {
+                hide(".token", sensorForm);
+              }
 
               switch(parseInt(event.target.value)) {
                 // heating setpoint, manual

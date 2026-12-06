@@ -284,6 +284,13 @@
         "notConfigured": "Non configurato"
       },
       "gpio": "GPIO",
+      "token": {
+        "own": "Own token for this sensor",
+        "note": "The API token from the portal settings will not work for this sensor, only its own token. Useful to isolate a less trusted device.",
+        "title": "Sensor token",
+        "reset": "Reset own tokens of all sensors",
+        "resetConfirm": "Own tokens of all sensors will change. Continue?"
+      },
       "address": {
         "title": "Indirizzo sensore",
         "note": "Per l'autoriconoscimento del sensore DALLAS lasciare quello di default, per sensore BLE richiede indirizzo MAC"
