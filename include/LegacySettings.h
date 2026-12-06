@@ -23,8 +23,9 @@ namespace LegacySettings {
       } ap, sta;
       uint8_t ethernetType;
       uint8_t clk, mosi, miso, cs, irq, rst;
-      uint8_t mdc, mdio, power, phyAddr, clockMode;
-      uint8_t mode;
+      uint8_t typeOrMdc; // W5500-only records end here with the network type.
+      uint8_t mdio, power, phyAddr, clockMode;
+      uint8_t type;
     } record;
     static_assert(sizeof(record) == 301);
 
@@ -84,14 +85,18 @@ namespace LegacySettings {
       data.ethernet.w5500.rst = record.rst;
     }
 
-    // LAN8720
-    if (readSize == sizeof(record)) {
-      data.ethernet.lan8720.mdc = record.mdc;
+    if (readSize == 296) {
+      data.type = static_cast<NetworkMode>(record.typeOrMdc);
+
+    } else if (readSize == sizeof(record)) {
+      data.type = static_cast<NetworkMode>(record.type);
+
+      // LAN8720
+      data.ethernet.lan8720.mdc = record.typeOrMdc;
       data.ethernet.lan8720.mdio = record.mdio;
       data.ethernet.lan8720.power = record.power;
       data.ethernet.lan8720.phyAddr = record.phyAddr;
       data.ethernet.lan8720.clockMode = record.clockMode;
-      data.type = static_cast<NetworkMode>(record.mode);
     }
 
     dst = data;
