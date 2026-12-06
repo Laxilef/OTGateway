@@ -366,7 +366,12 @@
         "login": "Login",
         "password": "Password",
         "auth": "Richiede autenticazione",
-        "mdns": "Usa mDNS"
+        "mdns": "Usa mDNS",
+        "apiToken": {
+          "title": "API token",
+          "note": "Per accedere all’API senza password. Il token di 32 caratteri può essere inserito manualmente o generato con <b>Ricarica</b>.<br />Viene inviato nell’intestazione <code>Authorization: Bearer &lt;token&gt;</code>.",
+          "refreshConfirm": "Il token attuale smetterà di funzionare. Continuare?"
+        }
       },
       "system": {
         "unit": "Unità di misura",

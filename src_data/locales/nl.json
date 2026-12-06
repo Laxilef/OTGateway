@@ -366,7 +366,12 @@
         "login": "Gebruikersnaam",
         "password": "Wachtwoord",
         "auth": "Authenticatie vereisen",
-        "mdns": "Gebruik mDNS"
+        "mdns": "Gebruik mDNS",
+        "apiToken": {
+          "title": "API token",
+          "note": "Voor toegang tot de API zonder wachtwoord. Je kunt het token van 32 tekens zelf invoeren of genereren met <b>Vernieuwen</b>.<br />Het token wordt meegestuurd in de header <code>Authorization: Bearer &lt;token&gt;</code>.",
+          "refreshConfirm": "Het huidige token werkt daarna niet meer. Doorgaan?"
+        }
       },
       "system": {
         "unit": "Eenheidssysteem",

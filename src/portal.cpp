@@ -142,6 +142,26 @@ static AsyncMiddlewareFunction authMiddleware([](AsyncWebServerRequest *request,
   return request->requestAuthentication(AsyncAuthType::AUTH_BASIC, PROJECT_NAME, "Authentication failed");
 });
 
+static AsyncMiddlewareFunction apiAuthMiddleware([](AsyncWebServerRequest *request, ArMiddlewareNext next) {
+  if (!isAuthenticationRequired(request)) {
+    return next();
+  }
+
+  // Bearer auth
+  if (request->authType() == AsyncAuthType::AUTH_BEARER) {
+    if (request->authenticate(getApiToken())) {
+      return next();
+    }
+
+    auto* response = request->beginResponse(401);
+    response->addHeader(asyncsrv::T_WWW_AUTH, asyncsrv::T_BEARER);
+    return request->send(response);
+  }
+
+  // Fallback to basic auth for API requests
+  return authMiddleware.run(request, next);
+});
+
 static void initWebSerial() {
   // Register before System starts. Unbuffered WebSerial preserves newlines inside each record.
   webSerial = new WebSerial();
@@ -384,7 +404,7 @@ static void restApi() {
     // Send response
     response->setLength();
     request->send(setDownloadFilename(response, "backup", "json"));
-  }).addMiddleware(&authMiddleware);
+  }).addMiddleware(&apiAuthMiddleware);
 
 
   // Request restart
@@ -396,7 +416,7 @@ static void restApi() {
     // Schedule restart
     restartTask.resume(15000);
     request->send(202);
-  }).addMiddleware(&authMiddleware);
+  }).addMiddleware(&apiAuthMiddleware);
 
 
   // Get network settings
@@ -408,7 +428,7 @@ static void restApi() {
     // Send response
     response->setLength();
     request->send(response);
-  }).addMiddleware(&authMiddleware);
+  }).addMiddleware(&apiAuthMiddleware);
 
 
   // Set network settings
@@ -451,7 +471,7 @@ static void restApi() {
     }
   });
   networkSettingsHandler.setMaxContentLength(1024);
-  networkSettingsHandler.addMiddleware(&authMiddleware);
+  networkSettingsHandler.addMiddleware(&apiAuthMiddleware);
 
 
   // Scan Wi-Fi
@@ -496,7 +516,7 @@ static void restApi() {
         // Release scan results
         WiFi.scanDelete();
     }
-  }).addMiddleware(&authMiddleware);
+  }).addMiddleware(&apiAuthMiddleware);
 
 
   // Get settings
@@ -552,7 +572,7 @@ static void restApi() {
     // Send response
     response->setLength();
     request->send(response);
-  }).addMiddleware(&authMiddleware);
+  }).addMiddleware(&apiAuthMiddleware);
 
 
   // Set settings
@@ -689,7 +709,7 @@ static void restApi() {
     request->send(response);
   });
   settingsHandler.setMaxContentLength(3072);
-  settingsHandler.addMiddleware(&authMiddleware);
+  settingsHandler.addMiddleware(&apiAuthMiddleware);
 
 
   // Get sensors list
@@ -718,7 +738,7 @@ static void restApi() {
     // Send response
     response->setLength();
     request->send(response);
-  }).addMiddleware(&authMiddleware);
+  }).addMiddleware(&apiAuthMiddleware);
 
 
   // Get sensor settings
@@ -747,7 +767,7 @@ static void restApi() {
     // Send response
     response->setLength();
     request->send(response);
-  }).addMiddleware(&authMiddleware);
+  }).addMiddleware(&apiAuthMiddleware);
 
 
   // Set sensor settings
@@ -832,7 +852,7 @@ static void restApi() {
     request->send(response);
   });
   sensorSettingsHandler.setMaxContentLength(1024);
-  sensorSettingsHandler.addMiddleware(&authMiddleware);
+  sensorSettingsHandler.addMiddleware(&apiAuthMiddleware);
 
 
   // Get sensor measurements
@@ -861,7 +881,7 @@ static void restApi() {
     // Send response
     response->setLength();
     request->send(response);
-  }).addMiddleware(&authMiddleware);
+  }).addMiddleware(&apiAuthMiddleware);
 
 
   // Set sensor value (JSON)
@@ -917,7 +937,7 @@ static void restApi() {
     request->send(response);
   });
   sensorValueHandler.setMaxContentLength(64);
-  sensorValueHandler.addMiddleware(&authMiddleware);
+  sensorValueHandler.addMiddleware(&apiAuthMiddleware);
 
 
   // Set sensor value (form)
@@ -990,7 +1010,25 @@ static void restApi() {
     response->setLength();
     response->setCode(201);
     request->send(response);
-  }).addMiddleware(&authMiddleware);
+  }).addMiddleware(&apiAuthMiddleware);
+
+
+  // Refresh the API token, revoking the old one
+  webServer->on(AsyncURIMatcher::exact("/api/portal/token_refresh"), HTTP_POST, [](AsyncWebServerRequest *request) {
+    if (upgrading || restartTask.scheduled() || restartTask.active()) {
+      return request->send(503);
+    }
+
+    if (!refreshApiToken()) {
+      return request->send(500);
+    }
+
+    auto *response = new AsyncJsonResponse();
+    response->getRoot()[S_API_TOKEN] = getApiToken();
+    response->setLength();
+    response->setCode(201);
+    request->send(response);
+  }).addMiddleware(&apiAuthMiddleware);
 
 
   // Get vars
@@ -1002,7 +1040,7 @@ static void restApi() {
     // Send response
     response->setLength();
     request->send(response);
-  }).addMiddleware(&authMiddleware);
+  }).addMiddleware(&apiAuthMiddleware);
 
   // Set vars
   auto& varsHandler = webServer->on("/api/vars", HTTP_POST, [](AsyncWebServerRequest *request, JsonVariant &requestDoc) {
@@ -1036,7 +1074,7 @@ static void restApi() {
     }
   });
   varsHandler.setMaxContentLength(1536);
-  varsHandler.addMiddleware(&authMiddleware);
+  varsHandler.addMiddleware(&apiAuthMiddleware);
 
   // Get info
   webServer->on("/api/info", HTTP_GET, [](AsyncWebServerRequest *request) {
@@ -1107,7 +1145,7 @@ static void restApi() {
     // Send response
     response->setLength();
     request->send(response);
-  }).addMiddleware(&authMiddleware);
+  }).addMiddleware(&apiAuthMiddleware);
 
   // Get coredump
   webServer->on("/api/coredump", HTTP_GET, [](AsyncWebServerRequest* request) {
@@ -1157,7 +1195,7 @@ static void restApi() {
 
     // Send response
     request->send(setDownloadFilename(response, "coredump", "bin"));
-  }).addMiddleware(&authMiddleware);
+  }).addMiddleware(&apiAuthMiddleware);
 }
 
 // Initialize portal
