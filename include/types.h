@@ -21,9 +21,12 @@ enum class PumpStartReason {
 };
 
 enum class EthernetType : uint8_t {
-  NONE  = 0,
-  W5500 = 1
+  NONE    = 0,
+  W5500   = 1,
+  LAN8720 = 2
 };
+
+typedef std::function<bool(uint8_t)> GpioValidator;
 
 struct SettingResult {
   bool changed = false;

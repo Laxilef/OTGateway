@@ -170,14 +170,21 @@
 
       "ethernet": {
         "unavailable": "Deze firmwarebuild ondersteunt geen Ethernet.",
-        "notConfigured": "Configureer alle zes GPIO's om Ethernet te gebruiken.",
+        "controller": "Controller",
+        "w5500": "W5500-instellingen",
+        "lan8720": "LAN8720-instellingen",
         "clk": "SPI clock GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
         "cs": "SPI CS GPIO",
         "irq": "Interrupt GPIO",
         "rst": "Reset GPIO",
-        "note": "W5500 SPI-bedrading"
+        "phyAddr": "PHY-adres",
+        "clockMode": "RMII-klok",
+        "mdc": "MDC GPIO",
+        "mdio": "MDIO GPIO",
+        "power": "Voedings-/reset-GPIO",
+        "optional": "Optioneel"
       },
       "wifi": {
         "ssid": "SSID",
@@ -359,7 +366,12 @@
         "login": "Gebruikersnaam",
         "password": "Wachtwoord",
         "auth": "Authenticatie vereisen",
-        "mdns": "Gebruik mDNS"
+        "mdns": "Gebruik mDNS",
+        "apiToken": {
+          "title": "API token",
+          "note": "Voor toegang tot de API zonder wachtwoord. Je kunt het token van 32 tekens zelf invoeren of genereren met <b>Vernieuwen</b>.<br />Het token wordt meegestuurd in de header <code>Authorization: Bearer &lt;token&gt;</code>.",
+          "refreshConfirm": "Het huidige token werkt daarna niet meer. Doorgaan?"
+        }
       },
       "system": {
         "unit": "Eenheidssysteem",
@@ -584,7 +596,7 @@
         }
       },
       "note": {
-        "disclaimer1": "Na een succesvolle upgrade van het bestandssysteem worden ALLE instellingen teruggezet naar de standaardwaarden! Sla een back-up op voordat u gaat upgraden.",
+        "disclaimer1": "Na de upgrade van het bestandssysteem worden ALLE instellingen behalve de netwerkinstellingen teruggezet naar de standaardwaarden! Maak VÓÓR de upgrade een back-up.",
         "disclaimer2": "Na een succesvolle upgrade zal het apparaat automatisch herstarten na 15 seconden."
       },
       "settingsFile": "Instellingenbestand",

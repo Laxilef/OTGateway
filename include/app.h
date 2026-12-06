@@ -30,6 +30,8 @@ extern Settings settings;
 extern Sensors::Settings sensorsSettings[SENSORS_AMOUNT];
 void initConfig();
 void saveSettingsNow();
+const char* getApiToken();
+bool refreshApiToken();
 void requestSaveNetworkSettings();
 void requestSaveSettings();
 // Call after releasing lifecycle, MQTT queue and Sensors data locks.
@@ -153,7 +155,7 @@ IPAddress getNetworkSubnet();
 IPAddress getNetworkGateway();
 IPAddress getNetworkDns();
 String getNetworkMac();
-bool isEthernetConfigured(const NetworkSettings& config = networkSettings);
+bool isEthernetConfigValid(const NetworkSettings& config = networkSettings);
 bool isNetworkInterfaceStarted(NetworkMode mode);
 // Last state published by the system worker, including during event callbacks.
 bool isNetworkConnected();

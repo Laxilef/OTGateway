@@ -8,9 +8,9 @@
 
 struct NetworkSettings {
   char hostname[25] = DEFAULT_HOSTNAME;
-  bool useDhcp = true;
 
   struct {
+    bool dhcp = true;
     char ip[16] = "192.168.0.100";
     char gateway[16] = "192.168.0.1";
     char subnet[16] = "255.255.255.0";
@@ -32,7 +32,7 @@ struct NetworkSettings {
   } wifi;
 
   struct {
-    EthernetType type = EthernetType::W5500;
+    EthernetType type = DEFAULT_ETHERNET_TYPE;
 
     struct {
       uint8_t clk = DEFAULT_ETH_CLK_GPIO;
@@ -42,6 +42,14 @@ struct NetworkSettings {
       uint8_t irq = DEFAULT_ETH_IRQ_GPIO;
       uint8_t rst = DEFAULT_ETH_RST_GPIO;
     } w5500;
+
+    struct {
+      uint8_t mdc = DEFAULT_ETH_MDC_GPIO;
+      uint8_t mdio = DEFAULT_ETH_MDIO_GPIO;
+      uint8_t power = DEFAULT_ETH_POWER_GPIO;
+      uint8_t phyAddr = DEFAULT_ETH_PHY_ADDR;
+      uint8_t clockMode = 0; // External REF_CLK on GPIO0.
+    } lan8720;
   } ethernet;
 
   NetworkMode type = NetworkMode::STA;

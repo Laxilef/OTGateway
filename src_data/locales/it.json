@@ -170,14 +170,21 @@
 
       "ethernet": {
         "unavailable": "Questa versione del firmware non supporta Ethernet.",
-        "notConfigured": "Configura tutti e sei i GPIO per utilizzare Ethernet.",
+        "controller": "Controller",
+        "w5500": "Impostazioni W5500",
+        "lan8720": "Impostazioni LAN8720",
         "clk": "SPI clock GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
         "cs": "SPI CS GPIO",
         "irq": "Interrupt GPIO",
         "rst": "Reset GPIO",
-        "note": "Cablaggio SPI del W5500"
+        "phyAddr": "Indirizzo PHY",
+        "clockMode": "Clock RMII",
+        "mdc": "MDC GPIO",
+        "mdio": "MDIO GPIO",
+        "power": "GPIO alimentazione/reset",
+        "optional": "Facoltativo"
       },
       "wifi": {
         "ssid": "SSID",
@@ -359,7 +366,12 @@
         "login": "Login",
         "password": "Password",
         "auth": "Richiede autenticazione",
-        "mdns": "Usa mDNS"
+        "mdns": "Usa mDNS",
+        "apiToken": {
+          "title": "API token",
+          "note": "Per accedere all’API senza password. Il token di 32 caratteri può essere inserito manualmente o generato con <b>Ricarica</b>.<br />Viene inviato nell’intestazione <code>Authorization: Bearer &lt;token&gt;</code>.",
+          "refreshConfirm": "Il token attuale smetterà di funzionare. Continuare?"
+        }
       },
       "system": {
         "unit": "Unità di misura",
@@ -584,7 +596,7 @@
         }
       },
       "note": {
-        "disclaimer1": "Dopo un aggiornamento riuscito del filesystem, tutte le impostazioni sono impostate di default! Salva un backup prima di aggiornare.",
+        "disclaimer1": "Dopo l'upgrade del filesystem, TUTTE le impostazioni tranne quelle di rete verranno ripristinate ai valori predefiniti! Crea una copia di backup PRIMA dell'upgrade.",
         "disclaimer2": "Dopo un aggiornamento riuscito, il sistema viene automaticamente riavviato dopo 15 secondi."
       },
       "settingsFile": "Settings file",

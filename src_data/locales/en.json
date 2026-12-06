@@ -170,14 +170,21 @@
 
       "ethernet": {
         "unavailable": "This firmware build does not support Ethernet.",
-        "notConfigured": "Configure all six GPIOs to use Ethernet.",
+        "controller": "Controller",
+        "w5500": "W5500 settings",
+        "lan8720": "LAN8720 settings",
         "clk": "SPI CLK GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
         "cs": "SPI CS GPIO",
         "irq": "IRQ GPIO",
         "rst": "RST GPIO",
-        "note": "W5500 SPI wiring"
+        "phyAddr": "PHY address",
+        "clockMode": "RMII clock",
+        "mdc": "MDC GPIO",
+        "mdio": "MDIO GPIO",
+        "power": "Power/reset GPIO",
+        "optional": "Optional"
       },
       "wifi": {
         "ssid": "SSID",
@@ -359,7 +366,12 @@
         "login": "Login",
         "password": "Password",
         "auth": "Require authentication",
-        "mdns": "Use mDNS"
+        "mdns": "Use mDNS",
+        "apiToken": {
+          "title": "API token",
+          "note": "For API access without a password. You can enter a 32-character token manually or generate one with <b>Refresh</b>.<br />The token is sent in the <code>Authorization: Bearer &lt;token&gt;</code> header.",
+          "refreshConfirm": "The current token will stop working. Continue?"
+        }
       },
       "system": {
         "unit": "Unit system",
@@ -584,7 +596,7 @@
         }
       },
       "note": {
-        "disclaimer1": "After a successful upgrade the filesystem, ALL settings will be reset to default values! Save backup before upgrading.",
+        "disclaimer1": "A filesystem upgrade resets ALL settings except network settings to their defaults! Create a backup BEFORE upgrading.",
         "disclaimer2": "After a successful upgrade, the device will automatically reboot after 15 seconds."
       },
       "settingsFile": "Settings file",

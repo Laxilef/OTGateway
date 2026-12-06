@@ -170,14 +170,21 @@
 
       "ethernet": {
         "unavailable": "此固件版本不支持以太网。",
-        "notConfigured": "配置全部六个 GPIO 引脚以使用以太网。",
+        "controller": "控制器",
+        "w5500": "W5500 设置",
+        "lan8720": "LAN8720 设置",
         "clk": "SPI clock GPIO",
         "mosi": "SPI MOSI GPIO",
         "miso": "SPI MISO GPIO",
         "cs": "SPI CS GPIO",
         "irq": "Interrupt GPIO",
         "rst": "Reset GPIO",
-        "note": "W5500 SPI 接线"
+        "phyAddr": "PHY 地址",
+        "clockMode": "RMII 时钟",
+        "mdc": "MDC GPIO",
+        "mdio": "MDIO GPIO",
+        "power": "电源/复位 GPIO",
+        "optional": "可选"
       },
       "wifi": {
         "ssid": "SSID",
@@ -359,7 +366,12 @@
         "login": "登录",
         "password": "密码",
         "auth": "需身份验证",
-        "mdns": "使用 mDNS"
+        "mdns": "使用 mDNS",
+        "apiToken": {
+          "title": "API token",
+          "note": "用于免密访问 API。可以手动输入 32 个字符的令牌，也可以通过<b>刷新</b>按钮生成。<br />令牌通过请求头 <code>Authorization: Bearer &lt;令牌&gt;</code> 发送。",
+          "refreshConfirm": "当前令牌将失效。要继续吗？"
+        }
       },
       "system": {
         "unit": "单位",
@@ -584,7 +596,7 @@
         }
       },
       "note": {
-        "disclaimer1": "升级系统文件成功后，所有设置将恢复为默认值！升级前请务必备份配置。",
+        "disclaimer1": "升级文件系统后，除网络设置外，所有设置都将恢复为默认值！请务必在升级前创建备份。",
         "disclaimer2": "升级成功后，设备将在15秒后自动重启。"
       },
       "settingsFile": "设置文件",
