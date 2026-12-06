@@ -677,24 +677,6 @@ SettingResult fromJson(JsonVariantConst src, NetworkSettings& dst) {
     }
   }
 
-  // type
-  if (src[S_TYPE].is<uint8_t>()) {
-    const auto value = static_cast<NetworkMode>(src[S_TYPE].as<uint8_t>());
-
-    bool valid = value == NetworkMode::STA;
-    #if USE_ETHERNET
-      valid |= value == NetworkMode::ETH;
-    #endif
-
-    if (valid) {
-      result.accepted = true;
-      if (value != dst.type) {
-        dst.type = value;
-        result.changed = true;
-      }
-    }
-  }
-
   // static config
   const auto staticConfig = src[S_STATIC_CONFIG];
   if (staticConfig[S_DHCP].is<bool>()) {
@@ -915,6 +897,26 @@ SettingResult fromJson(JsonVariantConst src, NetworkSettings& dst) {
       }
     #endif
   #endif
+
+  // Set the network mode.
+  // If Ethernet is selected before its GPIOs are configured, the network
+  // task can see an invalid GPIO configuration and switch back to Wi-Fi.
+  if (src[S_TYPE].is<uint8_t>()) {
+    const auto value = static_cast<NetworkMode>(src[S_TYPE].as<uint8_t>());
+
+    bool valid = value == NetworkMode::STA;
+    #if USE_ETHERNET
+      valid |= value == NetworkMode::ETH;
+    #endif
+
+    if (valid) {
+      result.accepted = true;
+      if (value != dst.type) {
+        dst.type = value;
+        result.changed = true;
+      }
+    }
+  }
 
   return result;
 }
