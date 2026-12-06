@@ -369,9 +369,8 @@
         "mdns": "使用 mDNS",
         "apiToken": {
           "title": "API token",
-          "note": "Lets a device push sensor values without the portal password: <code>Authorization: Bearer &lt;token&gt;</code> for <code>POST /api/sensor/value?id=N</code>. Works only for this endpoint.",
-          "regenerate": "Regenerate token",
-          "regenerateConfirm": "The current token will stop working. Continue?"
+          "note": "用于免密访问 API。可以手动输入 32 个字符的令牌，也可以通过<b>刷新</b>按钮生成。<br />令牌通过请求头 <code>Authorization: Bearer &lt;令牌&gt;</code> 发送。",
+          "refreshConfirm": "当前令牌将失效。要继续吗？"
         }
       },
       "system": {

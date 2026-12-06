@@ -369,9 +369,8 @@
         "mdns": "Use mDNS",
         "apiToken": {
           "title": "API token",
-          "note": "Lets a device push sensor values without the portal password: <code>Authorization: Bearer &lt;token&gt;</code> for <code>POST /api/sensor/value?id=N</code>. Works only for this endpoint.",
-          "regenerate": "Regenerate token",
-          "regenerateConfirm": "The current token will stop working. Continue?"
+          "note": "For API access without a password. You can enter a 32-character token manually or generate one with <b>Refresh</b>.<br />The token is sent in the <code>Authorization: Bearer &lt;token&gt;</code> header.",
+          "refreshConfirm": "The current token will stop working. Continue?"
         }
       },
       "system": {
