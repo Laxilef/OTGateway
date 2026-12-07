@@ -1181,7 +1181,7 @@ static bool purgeSensor(const char* slug) {
 }
 
 void requestReconfigureMqttSensor(uint8_t sensorId, std::optional<Sensors::Settings> previousSettings) {
-  if (!Sensors::isValidSensorId(sensorId)) {
+  if (!Sensors::hasValidId(sensorId)) {
     return;
   }
 
@@ -1208,7 +1208,7 @@ void requestReconfigureMqttSensor(uint8_t sensorId, std::optional<Sensors::Setti
 }
 
 void requestPublishMqttSensor(uint8_t sensorId) {
-  if (!Sensors::isValidSensorId(sensorId)) {
+  if (!Sensors::hasValidId(sensorId)) {
     return;
   }
 
@@ -1810,7 +1810,7 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
         publishedUnitSystem = settings.system.unitSystem;
       }
 
-      const unsigned long changeDelay = mqttPublishSensorsTask->earlyRunRequested() ? 0u : 1000u;
+      const unsigned long changeDelay = mqttPublishSensorsTask->earlyRunRequested() ? 0u : 250u;
       for (uint8_t sensorId = 0; sensorId < SENSORS_AMOUNT; sensorId++) {
         std::optional<Sensors::Snapshot> snapshot;
         {

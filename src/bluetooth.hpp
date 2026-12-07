@@ -16,7 +16,7 @@ public:
     bool found = false;
     uint8_t sensorId;
     std::optional<Sensors::Settings> sSensor;
-    for (sensorId = 0; sensorId <= Sensors::getMaxSensorId(); sensorId++) {
+    for (sensorId = 0; sensorId <= Sensors::getMaxId(); sensorId++) {
       sSensor = Sensors::getSettings(sensorId);
       if (!sSensor) {
         continue;
@@ -62,8 +62,8 @@ public:
     );
 
     if (parseAtcData(device, sensorId) || parsePvvxData(device, sensorId) || parseBTHomeData(device, sensorId)) {
-      // update rssi
-      Sensors::setValueById(sensorId, deviceRssi, Sensors::ValueType::RSSI, false, false);
+      // Update RSSI value for the sensor
+      Sensors::setValueById(sensorId, deviceRssi, Sensors::ValueType::RSSI);
 
     } else {
       ESP_LOGW(
@@ -102,18 +102,15 @@ public:
       (static_cast<uint8_t>(serviceData[6]) << 8) |
       static_cast<uint8_t>(serviceData[7])
     ) * 0.1f;
-    Sensors::setValueById(
-      sensorId, temperature,
-      Sensors::ValueType::TEMPERATURE, true, true
-    );
+    Sensors::setValueById(sensorId, temperature, Sensors::ValueType::TEMPERATURE);
 
     // Humidity (1 byte)
     float humidity = static_cast<uint8_t>(serviceData[8]);
-    Sensors::setValueById(sensorId, humidity, Sensors::ValueType::HUMIDITY, true, true);
+    Sensors::setValueById(sensorId, humidity, Sensors::ValueType::HUMIDITY);
 
     // Battery level (1 byte)
     uint8_t batteryLevel = static_cast<uint8_t>(serviceData[9]);
-    Sensors::setValueById(sensorId, batteryLevel, Sensors::ValueType::BATTERY, true, true);
+    Sensors::setValueById(sensorId, batteryLevel, Sensors::ValueType::BATTERY);
 
     // Battery mV (2 bytes, big-endian)
     uint16_t batteryMv = (static_cast<uint8_t>(serviceData[10]) << 8) | static_cast<uint8_t>(serviceData[11]);
@@ -157,20 +154,17 @@ public:
       (static_cast<uint8_t>(serviceData[7]) << 8) |
       static_cast<uint8_t>(serviceData[6])
     ) * 0.01f;
-    Sensors::setValueById(
-      sensorId, temperature,
-      Sensors::ValueType::TEMPERATURE, true, true
-    );
+    Sensors::setValueById(sensorId, temperature, Sensors::ValueType::TEMPERATURE);
 
     // Humidity (2 bytes, little-endian)
     float humidity = (
       (static_cast<uint8_t>(serviceData[9]) << 8) | static_cast<uint8_t>(serviceData[8])
     ) * 0.01f;
-    Sensors::setValueById(sensorId, humidity, Sensors::ValueType::HUMIDITY, true, true);
+    Sensors::setValueById(sensorId, humidity, Sensors::ValueType::HUMIDITY);
 
     // Battery level (1 byte)
     uint8_t batteryLevel = static_cast<uint8_t>(serviceData[12]);
-    Sensors::setValueById(sensorId, batteryLevel, Sensors::ValueType::BATTERY, true, true);
+    Sensors::setValueById(sensorId, batteryLevel, Sensors::ValueType::BATTERY);
 
     // Battery mV (2 bytes, little-endian)
     uint16_t batteryMv = (static_cast<uint8_t>(serviceData[11]) << 8) | static_cast<uint8_t>(serviceData[10]);
@@ -238,7 +232,8 @@ public:
           }
 
           uint8_t batteryLevel = static_cast<uint8_t>(serviceData[serviceDataPos]);
-          Sensors::setValueById(sensorId, batteryLevel, Sensors::ValueType::BATTERY, true, true);
+          Sensors::setValueById(sensorId, batteryLevel, Sensors::ValueType::BATTERY);
+
           serviceDataPos += 1;
           foundData = true;
 
@@ -258,10 +253,8 @@ public:
           int16_t rawTemperature = (static_cast<uint8_t>(serviceData[serviceDataPos + 1]) << 8)
                                    | static_cast<uint8_t>(serviceData[serviceDataPos]);
           float temperature = static_cast<float>(rawTemperature) * 0.01f;
-          Sensors::setValueById(
-            sensorId, temperature,
-            Sensors::ValueType::TEMPERATURE, true, true
-          );
+          Sensors::setValueById(sensorId, temperature, Sensors::ValueType::TEMPERATURE);
+
           serviceDataPos += 2;
           foundData = true;
 
@@ -281,7 +274,8 @@ public:
           uint16_t rawHumidity = (static_cast<uint16_t>(serviceData[serviceDataPos + 1]) << 8)
                                  | static_cast<uint8_t>(serviceData[serviceDataPos]);
           float humidity = static_cast<float>(rawHumidity) * 0.01f;
-          Sensors::setValueById(sensorId, humidity, Sensors::ValueType::HUMIDITY, true, true);
+          Sensors::setValueById(sensorId, humidity, Sensors::ValueType::HUMIDITY);
+
           serviceDataPos += 2;
           foundData = true;
 

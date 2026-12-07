@@ -90,7 +90,7 @@ ESP_LOGI(
 readDhwBurnerHoursTask.setInterval(60000)
   .setEnabledWhen([] {
     return isSlaveReady()
-      && Sensors::getAmountByType(Sensors::Type::OT_DHW_BURNER_HOURS, true);
+      && Sensors::hasByType(Sensors::Type::OT_DHW_BURNER_HOURS, true);
   })
   .onDone(onOperationDone);
 openthermTaskManager.addTask(readDhwBurnerHoursTask);

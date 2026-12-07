@@ -258,7 +258,7 @@ static float getHeatingSetpointTemp() {
 }
 
 static Task regulatorTask("Regulator", [](void*) {
-  indoorSensorsConnected = Sensors::existsConnectedSensorsByPurpose(Sensors::Purpose::INDOOR_TEMP);
+  indoorSensorsConnected = Sensors::hasValueByPurpose(Sensors::Purpose::INDOOR_TEMP, Sensors::ValueType::TEMPERATURE);
 
   if (pidTask.enabled()) {
     const uint32_t pidInterval = settings.pid.dt * 1000u;
@@ -293,8 +293,9 @@ static Task regulatorTask("Regulator", [](void*) {
   ), 0);
 
   Sensors::setValueByType(
-    Sensors::Type::HEATING_SETPOINT_TEMP, vars.master.heating.setpointTemp,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::HEATING_SETPOINT_TEMP,
+    vars.master.heating.setpointTemp,
+    Sensors::ValueType::TEMPERATURE
   );
 });
 

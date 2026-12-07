@@ -3543,7 +3543,7 @@ SettingResult fromJson(const JsonVariantConst src, Sensors::Settings& dst) {
         bool unique = true;
         if (Sensors::settings != nullptr && !slug.empty()) {
           // The caller holds Sensors::mutex while checking configured sensor slugs.
-          for (uint8_t id = 0; id <= Sensors::getMaxSensorId(); id++) {
+          for (uint8_t id = 0; id <= Sensors::getMaxId(); id++) {
             if (&Sensors::settings[id] != &dst && slug == Sensors::settings[id].slug) {
               unique = false;
               break;

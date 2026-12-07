@@ -1025,14 +1025,16 @@ static Task readModulationTask("Read modulation", [](void*) {
 
     // Modulation level sensors
     Sensors::setValueByType(
-      Sensors::Type::OT_MODULATION_LEVEL, vars.slave.modulation.current,
-      Sensors::ValueType::PRIMARY, true, true
+      Sensors::Type::OT_MODULATION_LEVEL,
+      vars.slave.modulation.current,
+      Sensors::ValueType::PRIMARY
     );
 
     // Power sensors
     Sensors::setValueByType(
-      Sensors::Type::OT_CURRENT_POWER, vars.slave.power.current,
-      Sensors::ValueType::PRIMARY, true, true
+      Sensors::Type::OT_CURRENT_POWER,
+      vars.slave.power.current,
+      Sensors::ValueType::PRIMARY
     );
 
   } else {
@@ -1041,14 +1043,16 @@ static Task readModulationTask("Read modulation", [](void*) {
 
     // Modulation level sensors
     Sensors::setValueByType(
-      Sensors::Type::OT_MODULATION_LEVEL, vars.slave.modulation.current,
-      Sensors::ValueType::PRIMARY, true, true
+      Sensors::Type::OT_MODULATION_LEVEL,
+      vars.slave.modulation.current,
+      Sensors::ValueType::PRIMARY
     );
 
     // Power sensors
     Sensors::setValueByType(
-      Sensors::Type::OT_CURRENT_POWER, vars.slave.power.current,
-      Sensors::ValueType::PRIMARY, true, true
+      Sensors::Type::OT_CURRENT_POWER,
+      vars.slave.power.current,
+      Sensors::ValueType::PRIMARY
     );
   }
 });
@@ -1071,8 +1075,9 @@ static Task readDhwTemperatureTask("Read DHW temperature", [](void*) {
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_DHW_TEMP, vars.slave.dhw.currentTemp,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_DHW_TEMP,
+    vars.slave.dhw.currentTemp,
+    Sensors::ValueType::TEMPERATURE
   );
 });
 
@@ -1094,8 +1099,9 @@ static Task readDhwTemperature2Task("Read DHW temperature 2", [](void*) {
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_DHW_TEMP2, vars.slave.dhw.currentTemp2,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_DHW_TEMP2,
+    vars.slave.dhw.currentTemp2,
+    Sensors::ValueType::TEMPERATURE
   );
 });
 
@@ -1123,8 +1129,9 @@ static Task readDhwFlowTask("Read DHW flow", [](void*) {
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_DHW_FLOW_RATE, vars.slave.dhw.flowRate,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_DHW_FLOW_RATE,
+    vars.slave.dhw.flowRate,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1146,8 +1153,9 @@ static Task readHeatingTemperatureTask("Read heating temperature", [](void*) {
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_HEATING_TEMP, vars.slave.heating.currentTemp,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_HEATING_TEMP,
+    vars.slave.heating.currentTemp,
+    Sensors::ValueType::TEMPERATURE
   );
 });
 
@@ -1168,8 +1176,9 @@ static Task readHeatingReturnTemperatureTask("Read return temperature", [](void*
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_HEATING_RETURN_TEMP, vars.slave.heating.returnTemp,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_HEATING_RETURN_TEMP,
+    vars.slave.heating.returnTemp,
+    Sensors::ValueType::TEMPERATURE
   );
 });
 
@@ -1190,8 +1199,9 @@ static Task readCh2TemperatureTask("Read CH2 temperature", [](void*) {
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_CH2_TEMP, vars.slave.ch2.currentTemp,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_CH2_TEMP,
+    vars.slave.ch2.currentTemp,
+    Sensors::ValueType::TEMPERATURE
   );
 });
 
@@ -1213,8 +1223,9 @@ static Task readExhaustTemperatureTask("Read exhaust temperature", [](void*) {
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_EXHAUST_TEMP, vars.slave.exhaust.temp,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_EXHAUST_TEMP,
+    vars.slave.exhaust.temp,
+    Sensors::ValueType::TEMPERATURE
   );
 });
 
@@ -1236,8 +1247,9 @@ static Task readHeatExchangerTemperatureTask("Read heat exchanger temperature", 
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_HEAT_EXCHANGER_TEMP, vars.slave.heatExchangerTemp,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_HEAT_EXCHANGER_TEMP,
+    vars.slave.heatExchangerTemp,
+    Sensors::ValueType::TEMPERATURE
   );
 });
 
@@ -1258,8 +1270,9 @@ static Task readOutdoorTemperatureTask("Read outdoor temperature", [](void*) {
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_OUTDOOR_TEMP, vars.slave.heating.outdoorTemp,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_OUTDOOR_TEMP,
+    vars.slave.heating.outdoorTemp,
+    Sensors::ValueType::TEMPERATURE
   );
 });
 
@@ -1280,8 +1293,9 @@ static Task readSolarStorageTemperatureTask("Read solar storage temperature", []
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_SOLAR_STORAGE_TEMP, vars.slave.solar.storage,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_SOLAR_STORAGE_TEMP,
+    vars.slave.solar.storage,
+    Sensors::ValueType::TEMPERATURE
   );
 });
 
@@ -1302,8 +1316,9 @@ static Task readSolarCollectorTemperatureTask("Read solar collector temperature"
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_SOLAR_COLLECTOR_TEMP, vars.slave.solar.collector,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_SOLAR_COLLECTOR_TEMP,
+    vars.slave.solar.collector,
+    Sensors::ValueType::TEMPERATURE
   );
 });
 
@@ -1324,12 +1339,14 @@ static Task readFanSpeedTask("Read fan speed", [](void*) {
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_FAN_SPEED_SETPOINT, vars.slave.fanSpeed.setpoint,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_FAN_SPEED_SETPOINT,
+    vars.slave.fanSpeed.setpoint,
+    Sensors::ValueType::PRIMARY
   );
   Sensors::setValueByType(
-    Sensors::Type::OT_FAN_SPEED_CURRENT, vars.slave.fanSpeed.current,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_FAN_SPEED_CURRENT,
+    vars.slave.fanSpeed.current,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1351,8 +1368,9 @@ static Task readPressureTask("Read pressure", [](void*) {
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_PRESSURE, vars.slave.pressure,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_PRESSURE,
+    vars.slave.pressure,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1373,8 +1391,9 @@ static Task readExhaustCo2Task("Read exhaust CO2", [](void*) {
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_EXHAUST_CO2, vars.slave.exhaust.co2,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_EXHAUST_CO2,
+    vars.slave.exhaust.co2,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1395,8 +1414,9 @@ static Task readExhaustFanSpeedTask("Read exhaust fan speed", [](void*) {
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_EXHAUST_FAN_SPEED, vars.slave.exhaust.fanSpeed,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_EXHAUST_FAN_SPEED,
+    vars.slave.exhaust.fanSpeed,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1417,8 +1437,9 @@ static Task readSupplyFanSpeedTask("Read supply fan speed", [](void*) {
   );
 
   Sensors::setValueByType(
-    Sensors::Type::OT_SUPPLY_FAN_SPEED, vars.slave.fanSpeed.supply,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_SUPPLY_FAN_SPEED,
+    vars.slave.fanSpeed.supply,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1699,8 +1720,9 @@ static Task readBurnerStartsTask("Read burner starts", [](void*) {
   ESP_LOGI(L_OT, "Received burner starts: %hu", vars.slave.stats.burnerStarts);
 
   Sensors::setValueByType(
-    Sensors::Type::OT_BURNER_STARTS, vars.slave.stats.burnerStarts,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_BURNER_STARTS,
+    vars.slave.stats.burnerStarts,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1718,8 +1740,9 @@ static Task readDhwBurnerStartsTask("Read DHW burner starts", [](void*) {
   ESP_LOGI(L_OT, "Received DHW burner starts: %hu", vars.slave.stats.dhwBurnerStarts);
 
   Sensors::setValueByType(
-    Sensors::Type::OT_DHW_BURNER_STARTS, vars.slave.stats.dhwBurnerStarts,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_DHW_BURNER_STARTS,
+    vars.slave.stats.dhwBurnerStarts,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1737,8 +1760,9 @@ static Task readHeatingPumpStartsTask("Read heating pump starts", [](void*) {
   ESP_LOGI(L_OT, "Received heating pump starts: %hu", vars.slave.stats.heatingPumpStarts);
 
   Sensors::setValueByType(
-    Sensors::Type::OT_HEATING_PUMP_STARTS, vars.slave.stats.heatingPumpStarts,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_HEATING_PUMP_STARTS,
+    vars.slave.stats.heatingPumpStarts,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1756,8 +1780,9 @@ static Task readDhwPumpStartsTask("Read DHW pump starts", [](void*) {
   ESP_LOGI(L_OT, "Received DHW pump starts: %hu", vars.slave.stats.dhwPumpStarts);
 
   Sensors::setValueByType(
-    Sensors::Type::OT_DHW_PUMP_STARTS, vars.slave.stats.dhwPumpStarts,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_DHW_PUMP_STARTS,
+    vars.slave.stats.dhwPumpStarts,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1775,8 +1800,9 @@ static Task readBurnerHoursTask("Read burner hours", [](void*) {
   ESP_LOGI(L_OT, "Received burner hours: %hu", vars.slave.stats.burnerHours);
 
   Sensors::setValueByType(
-    Sensors::Type::OT_BURNER_HOURS, vars.slave.stats.burnerHours,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_BURNER_HOURS,
+    vars.slave.stats.burnerHours,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1794,8 +1820,9 @@ static Task readDhwBurnerHoursTask("Read DHW burner hours", [](void*) {
   ESP_LOGI(L_OT, "Received DHW burner hours: %hu", vars.slave.stats.dhwBurnerHours);
 
   Sensors::setValueByType(
-    Sensors::Type::OT_DHW_BURNER_HOURS, vars.slave.stats.dhwBurnerHours,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_DHW_BURNER_HOURS,
+    vars.slave.stats.dhwBurnerHours,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1813,8 +1840,9 @@ static Task readHeatingPumpHoursTask("Read heating pump hours", [](void*) {
   ESP_LOGI(L_OT, "Received heating pump hours: %hu", vars.slave.stats.heatingPumpHours);
 
   Sensors::setValueByType(
-    Sensors::Type::OT_HEATING_PUMP_HOURS, vars.slave.stats.heatingPumpHours,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_HEATING_PUMP_HOURS,
+    vars.slave.stats.heatingPumpHours,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1832,8 +1860,9 @@ static Task readDhwPumpHoursTask("Read DHW pump hours", [](void*) {
   ESP_LOGI(L_OT, "Received DHW pump hours: %hu", vars.slave.stats.dhwPumpHours);
 
   Sensors::setValueByType(
-    Sensors::Type::OT_DHW_PUMP_HOURS, vars.slave.stats.dhwPumpHours,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_DHW_PUMP_HOURS,
+    vars.slave.stats.dhwPumpHours,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -1851,8 +1880,9 @@ static Task readCoolingHoursTask("Read cooling hours", [](void*) {
   ESP_LOGI(L_OT, "Received cooling hours: %hu", vars.slave.stats.coolingHours);
 
   Sensors::setValueByType(
-    Sensors::Type::OT_COOLING_HOURS, vars.slave.stats.coolingHours,
-    Sensors::ValueType::PRIMARY, true, true
+    Sensors::Type::OT_COOLING_HOURS,
+    vars.slave.stats.coolingHours,
+    Sensors::ValueType::PRIMARY
   );
 });
 
@@ -2067,8 +2097,8 @@ void initOpenTherm() {
   readModulationTask.setInterval(15000)
     .setEnabledWhen([] {
       return isSlaveReady() &&
-             (Sensors::getAmountByType(Sensors::Type::OT_MODULATION_LEVEL, true) ||
-              Sensors::getAmountByType(Sensors::Type::OT_CURRENT_POWER, true));
+             (Sensors::hasByType(Sensors::Type::OT_MODULATION_LEVEL, true) ||
+              Sensors::hasByType(Sensors::Type::OT_CURRENT_POWER, true));
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readModulationTask);
@@ -2078,7 +2108,7 @@ void initOpenTherm() {
     .setEnabledWhen([] {
       return isSlaveReady() &&
              settings.opentherm.options.dhwSupport &&
-             Sensors::getAmountByType(Sensors::Type::OT_DHW_TEMP, true);
+             Sensors::hasByType(Sensors::Type::OT_DHW_TEMP, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readDhwTemperatureTask);
@@ -2088,7 +2118,7 @@ void initOpenTherm() {
     .setEnabledWhen([] {
       return isSlaveReady() &&
              settings.opentherm.options.dhwSupport &&
-             Sensors::getAmountByType(Sensors::Type::OT_DHW_TEMP2, true);
+             Sensors::hasByType(Sensors::Type::OT_DHW_TEMP2, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readDhwTemperature2Task);
@@ -2098,7 +2128,7 @@ void initOpenTherm() {
     .setEnabledWhen([] {
       return isSlaveReady() &&
              settings.opentherm.options.dhwSupport &&
-             Sensors::getAmountByType(Sensors::Type::OT_DHW_FLOW_RATE, true);
+             Sensors::hasByType(Sensors::Type::OT_DHW_FLOW_RATE, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readDhwFlowTask);
@@ -2106,7 +2136,7 @@ void initOpenTherm() {
   // Read the heating supply temperature.
   readHeatingTemperatureTask.setInterval(5000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_HEATING_TEMP, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_HEATING_TEMP, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readHeatingTemperatureTask);
@@ -2114,7 +2144,7 @@ void initOpenTherm() {
   // Read the heating return temperature.
   readHeatingReturnTemperatureTask.setInterval(5000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_HEATING_RETURN_TEMP, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_HEATING_RETURN_TEMP, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readHeatingReturnTemperatureTask);
@@ -2123,7 +2153,7 @@ void initOpenTherm() {
   readCh2TemperatureTask.setInterval(5000)
     .setEnabledWhen([] {
       return isSlaveReady() &&
-             Sensors::getAmountByType(Sensors::Type::OT_CH2_TEMP, true) &&
+             Sensors::hasByType(Sensors::Type::OT_CH2_TEMP, true) &&
              vars.master.ch2.enabled && !settings.opentherm.options.nativeOTC;
     })
     .onDone(onOperationDone);
@@ -2132,7 +2162,7 @@ void initOpenTherm() {
   // Read the exhaust temperature.
   readExhaustTemperatureTask.setInterval(5000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_EXHAUST_TEMP, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_EXHAUST_TEMP, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readExhaustTemperatureTask);
@@ -2140,7 +2170,7 @@ void initOpenTherm() {
   // Read the boiler heat exchanger temperature.
   readHeatExchangerTemperatureTask.setInterval(5000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_HEAT_EXCHANGER_TEMP, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_HEAT_EXCHANGER_TEMP, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readHeatExchangerTemperatureTask);
@@ -2148,7 +2178,7 @@ void initOpenTherm() {
   // Read the outdoor temperature.
   readOutdoorTemperatureTask.setInterval(5000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_OUTDOOR_TEMP, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_OUTDOOR_TEMP, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readOutdoorTemperatureTask);
@@ -2156,7 +2186,7 @@ void initOpenTherm() {
   // Read the solar storage temperature.
   readSolarStorageTemperatureTask.setInterval(5000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_SOLAR_STORAGE_TEMP, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_SOLAR_STORAGE_TEMP, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readSolarStorageTemperatureTask);
@@ -2164,7 +2194,7 @@ void initOpenTherm() {
   // Read the solar collector temperature.
   readSolarCollectorTemperatureTask.setInterval(5000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_SOLAR_COLLECTOR_TEMP, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_SOLAR_COLLECTOR_TEMP, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readSolarCollectorTemperatureTask);
@@ -2173,8 +2203,8 @@ void initOpenTherm() {
   readFanSpeedTask.setInterval(5000)
     .setEnabledWhen([] {
       return isSlaveReady() &&
-             (Sensors::getAmountByType(Sensors::Type::OT_FAN_SPEED_SETPOINT, true) ||
-              Sensors::getAmountByType(Sensors::Type::OT_FAN_SPEED_CURRENT, true));
+             (Sensors::hasByType(Sensors::Type::OT_FAN_SPEED_SETPOINT, true) ||
+              Sensors::hasByType(Sensors::Type::OT_FAN_SPEED_CURRENT, true));
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readFanSpeedTask);
@@ -2182,7 +2212,7 @@ void initOpenTherm() {
   // Read the heating circuit pressure.
   readPressureTask.setInterval(15000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_PRESSURE, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_PRESSURE, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readPressureTask);
@@ -2190,7 +2220,7 @@ void initOpenTherm() {
   // Read the exhaust CO2 concentration.
   readExhaustCo2Task.setInterval(15000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_EXHAUST_CO2, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_EXHAUST_CO2, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readExhaustCo2Task);
@@ -2198,7 +2228,7 @@ void initOpenTherm() {
   // Read the exhaust fan speed.
   readExhaustFanSpeedTask.setInterval(15000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_EXHAUST_FAN_SPEED, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_EXHAUST_FAN_SPEED, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readExhaustFanSpeedTask);
@@ -2206,7 +2236,7 @@ void initOpenTherm() {
   // Read the supply fan speed.
   readSupplyFanSpeedTask.setInterval(15000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_SUPPLY_FAN_SPEED, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_SUPPLY_FAN_SPEED, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readSupplyFanSpeedTask);
@@ -2272,7 +2302,7 @@ void initOpenTherm() {
   // Read the burner start counter.
   readBurnerStartsTask.setInterval(60000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_BURNER_STARTS, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_BURNER_STARTS, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readBurnerStartsTask);
@@ -2280,7 +2310,7 @@ void initOpenTherm() {
   // Read the DHW burner start counter.
   readDhwBurnerStartsTask.setInterval(60000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_DHW_BURNER_STARTS, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_DHW_BURNER_STARTS, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readDhwBurnerStartsTask);
@@ -2288,7 +2318,7 @@ void initOpenTherm() {
   // Read the heating pump start counter.
   readHeatingPumpStartsTask.setInterval(60000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_HEATING_PUMP_STARTS, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_HEATING_PUMP_STARTS, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readHeatingPumpStartsTask);
@@ -2296,7 +2326,7 @@ void initOpenTherm() {
   // Read the DHW pump start counter.
   readDhwPumpStartsTask.setInterval(60000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_DHW_PUMP_STARTS, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_DHW_PUMP_STARTS, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readDhwPumpStartsTask);
@@ -2304,7 +2334,7 @@ void initOpenTherm() {
   // Read accumulated burner operating hours.
   readBurnerHoursTask.setInterval(60000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_BURNER_HOURS, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_BURNER_HOURS, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readBurnerHoursTask);
@@ -2312,7 +2342,7 @@ void initOpenTherm() {
   // Read accumulated DHW burner operating hours.
   readDhwBurnerHoursTask.setInterval(60000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_DHW_BURNER_HOURS, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_DHW_BURNER_HOURS, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readDhwBurnerHoursTask);
@@ -2320,7 +2350,7 @@ void initOpenTherm() {
   // Read accumulated heating pump operating hours.
   readHeatingPumpHoursTask.setInterval(60000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_HEATING_PUMP_HOURS, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_HEATING_PUMP_HOURS, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readHeatingPumpHoursTask);
@@ -2328,7 +2358,7 @@ void initOpenTherm() {
   // Read accumulated DHW pump operating hours.
   readDhwPumpHoursTask.setInterval(60000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_DHW_PUMP_HOURS, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_DHW_PUMP_HOURS, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readDhwPumpHoursTask);
@@ -2336,7 +2366,7 @@ void initOpenTherm() {
   // Read accumulated cooling operating hours.
   readCoolingHoursTask.setInterval(60000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::getAmountByType(Sensors::Type::OT_COOLING_HOURS, true);
+      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_COOLING_HOURS, true);
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readCoolingHoursTask);

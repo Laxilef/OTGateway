@@ -59,9 +59,9 @@ static bool isEmptyAddress(const uint8_t *addr, const uint8_t length = 8) {
 
 static void updateMasterValues() {
   const float previousIndoorTemp = vars.master.heating.indoorTemp;
-  vars.master.heating.indoorTemp = Sensors::getMeanValueByPurpose(
+  vars.master.heating.indoorTemp = Sensors::meanByPurpose(
     Sensors::Purpose::INDOOR_TEMP,
-    Sensors::ValueType::PRIMARY,
+    Sensors::ValueType::TEMPERATURE,
     settings.heating.indoorTempAvgType,
     true,
     0.0f
@@ -72,39 +72,39 @@ static void updateMasterValues() {
     writeRoomTemperatureCh2Task.requestEarlyRun();
   }
 
-  vars.master.heating.outdoorTemp = Sensors::getMeanValueByPurpose(
+  vars.master.heating.outdoorTemp = Sensors::meanByPurpose(
     Sensors::Purpose::OUTDOOR_TEMP,
-    Sensors::ValueType::PRIMARY,
+    Sensors::ValueType::TEMPERATURE,
     settings.heating.outdoorTempAvgType,
     true,
     0.0f
   );
 
-  vars.master.heating.currentTemp = Sensors::getMeanValueByPurpose(
+  vars.master.heating.currentTemp = Sensors::meanByPurpose(
     Sensors::Purpose::HEATING_TEMP,
-    Sensors::ValueType::PRIMARY,
+    Sensors::ValueType::TEMPERATURE,
     Sensors::AverageType::MEAN,
     true,
     0.0f
   );
-  vars.master.heating.returnTemp = Sensors::getMeanValueByPurpose(
+  vars.master.heating.returnTemp = Sensors::meanByPurpose(
     Sensors::Purpose::HEATING_RETURN_TEMP,
-    Sensors::ValueType::PRIMARY,
+    Sensors::ValueType::TEMPERATURE,
     Sensors::AverageType::MEAN,
     true,
     0.0f
   );
 
-  vars.master.dhw.currentTemp = Sensors::getMeanValueByPurpose(
+  vars.master.dhw.currentTemp = Sensors::meanByPurpose(
     Sensors::Purpose::DHW_TEMP,
-    Sensors::ValueType::PRIMARY,
+    Sensors::ValueType::TEMPERATURE,
     Sensors::AverageType::MEAN,
     true,
     0.0f
   );
-  vars.master.dhw.returnTemp = Sensors::getMeanValueByPurpose(
+  vars.master.dhw.returnTemp = Sensors::meanByPurpose(
     Sensors::Purpose::DHW_RETURN_TEMP,
-    Sensors::ValueType::PRIMARY,
+    Sensors::ValueType::TEMPERATURE,
     Sensors::AverageType::MEAN,
     true,
     0.0f
@@ -112,7 +112,7 @@ static void updateMasterValues() {
 }
 
 static void makeDallasInstances() {
-  for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxSensorId(); sensorId++) {
+  for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxId(); sensorId++) {
     const auto sSensor = Sensors::getSettings(sensorId);
     if (!sSensor) {
       continue;
@@ -149,7 +149,7 @@ static void cleanDallasInstances() {
     auto gpio = it->first;
     bool instanceUsed = false;
 
-    for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxSensorId(); sensorId++) {
+    for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxId(); sensorId++) {
       const auto sSensor = Sensors::getSettings(sensorId);
       if (!sSensor) {
         continue;
@@ -206,7 +206,7 @@ static void searchDallasSensors() {
 
 static void fillingAddressesDallasSensors() {
   // check & filling sensors address
-  for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxSensorId(); sensorId++) {
+  for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxId(); sensorId++) {
     const auto sSensor = Sensors::getSettings(sensorId);
     if (!sSensor) {
       continue;
@@ -239,7 +239,7 @@ static void fillingAddressesDallasSensors() {
       bool freeAddress = true;
 
       // checking address usage
-      for (uint8_t checkingSensorId = 0; checkingSensorId <= Sensors::getMaxSensorId(); checkingSensorId++) {
+      for (uint8_t checkingSensorId = 0; checkingSensorId <= Sensors::getMaxId(); checkingSensorId++) {
         const auto sCheckingSensor = Sensors::getSettings(checkingSensorId);
         if (!sCheckingSensor) {
           continue;
@@ -304,7 +304,7 @@ static void pollingDallasSensors(bool newPolling = true) {
       }
 
       // read sensors data for current instance
-      for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxSensorId(); sensorId++) {
+      for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxId(); sensorId++) {
         const auto sSensor = Sensors::getSettings(sensorId);
         if (!sSensor) {
           continue;
@@ -338,10 +338,7 @@ static void pollingDallasSensors(bool newPolling = true) {
         Sensors::adjustSignalQuality(sensorId, 1);
 
         // set sensor value
-        Sensors::setValueById(
-          sensorId, value,
-          Sensors::ValueType::TEMPERATURE, true, true
-        );
+        Sensors::setValueById(sensorId, value, Sensors::ValueType::TEMPERATURE);
       }
 
       // reset polling flag
@@ -368,7 +365,7 @@ static void pollingDallasSensors(bool newPolling = true) {
 
 #if USE_BLE
 static void scanBleSensors() {
-  if (!Sensors::getAmountByType(Sensors::Type::BLUETOOTH, true)) {
+  if (!Sensors::hasByType(Sensors::Type::BLUETOOTH, true)) {
     if (NimBLEDevice::isInitialized()) {
       if (pBLEScan != nullptr) {
         if (pBLEScan->isScanning()) {
@@ -456,7 +453,7 @@ static void scanBleSensors() {
 #endif
 
 static void updateConnectionStatus() {
-  for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxSensorId(); sensorId++) {
+  for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxId(); sensorId++) {
     Sensors::updateConnectionStatusById(sensorId, wiredDisconnectTimeout, wirelessDisconnectTimeout);
   }
 }
@@ -478,7 +475,7 @@ static Task pollDhtSensorsTask("Poll DHT sensors", [](void*) {
     return;
   }
 
-  for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxSensorId(); sensorId++) {
+  for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxId(); sensorId++) {
     const auto sSensor = Sensors::getSettings(sensorId);
     if (!sSensor) {
       continue;
@@ -520,13 +517,10 @@ static Task pollDhtSensorsTask("Poll DHT sensors", [](void*) {
         );
 
         // set temperature
-        Sensors::setValueById(
-          sensorId, temperature,
-          Sensors::ValueType::TEMPERATURE, true, true
-        );
+        Sensors::setValueById(sensorId, temperature, Sensors::ValueType::TEMPERATURE);
 
         // set humidity
-        Sensors::setValueById(sensorId, humidity, Sensors::ValueType::HUMIDITY, true, true);
+        Sensors::setValueById(sensorId, humidity, Sensors::ValueType::HUMIDITY);
 
         Sensors::adjustSignalQuality(sensorId, 1);
         lastPollingTime[gpio] = millis();
@@ -577,7 +571,7 @@ static Task maintainDallasSensorsTask("Maintain Dallas sensors", [](void*) {
 });
 
 static Task readNtcSensorsTask("Read NTC sensors", [](void*) {
-  for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxSensorId(); sensorId++) {
+  for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxId(); sensorId++) {
     const auto sSensor = Sensors::getSettings(sensorId);
     if (!sSensor) {
       continue;
@@ -616,10 +610,7 @@ static Task readNtcSensorsTask("Read NTC sensors", [](void*) {
     );
 
     // set temp
-    Sensors::setValueById(
-      sensorId, rawTemp,
-      Sensors::ValueType::TEMPERATURE, true, true
-    );
+    Sensors::setValueById(sensorId, rawTemp, Sensors::ValueType::TEMPERATURE);
   }
 });
 
@@ -650,8 +641,8 @@ void initSensors() {
   pollDhtSensorsTask.setInterval(1000)
     .setEnabledWhen([] {
       return canRunSensors() && (
-        Sensors::getAmountByType(Sensors::Type::DHT11, true) ||
-        Sensors::getAmountByType(Sensors::Type::DHT22, true)
+        Sensors::hasByType(Sensors::Type::DHT11, true) ||
+        Sensors::hasByType(Sensors::Type::DHT22, true)
       );
     });
   sensorsTaskManager.addTask(pollDhtSensorsTask);
@@ -659,14 +650,14 @@ void initSensors() {
   maintainDallasSensorsTask.setEnabledWhen([] {
       return canRunSensors() && (
         !dallasInstances.empty() ||
-        Sensors::getAmountByType(Sensors::Type::DALLAS_TEMP, true)
+        Sensors::hasByType(Sensors::Type::DALLAS_TEMP, true)
       );
     })
     .resume(15000);
   sensorsTaskManager.addTask(maintainDallasSensorsTask);
 
   readNtcSensorsTask.setEnabledWhen([] {
-      return canRunSensors() && Sensors::getAmountByType(Sensors::Type::NTC_10K_TEMP, true);
+      return canRunSensors() && Sensors::hasByType(Sensors::Type::NTC_10K_TEMP, true);
     })
     .resume(15000);
   sensorsTaskManager.addTask(readNtcSensorsTask);
@@ -675,7 +666,7 @@ void initSensors() {
   scanBleSensorsTask.setEnabledWhen([] {
       return canRunSensors() && (
         NimBLEDevice::isInitialized() ||
-        Sensors::getAmountByType(Sensors::Type::BLUETOOTH, true)
+        Sensors::hasByType(Sensors::Type::BLUETOOTH, true)
       );
     })
     .onDone([](const Task&, uint32_t) {

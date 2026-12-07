@@ -15,37 +15,25 @@ static bool emergencyDetected = false;
 static unsigned long emergencyFlipTime = 0;
 
 static Task freezeProtectionTask("Freeze protection", [](void*) {
-  float lowTemp = 255.0f;
-  uint8_t availableSensors = 0;
+  const float heatingTemp = Sensors::meanByPurpose(
+    Sensors::Purpose::HEATING_TEMP,
+    Sensors::ValueType::TEMPERATURE
+  );
 
-  if (Sensors::existsConnectedSensorsByPurpose(Sensors::Purpose::INDOOR_TEMP)) {
-    auto value = Sensors::getMeanValueByPurpose(Sensors::Purpose::INDOOR_TEMP, Sensors::ValueType::PRIMARY, settings.heating.indoorTempAvgType);
-    if (value < lowTemp) {
-      lowTemp = value;
-    }
+  const float returnTemp = Sensors::meanByPurpose(
+    Sensors::Purpose::HEATING_RETURN_TEMP,
+    Sensors::ValueType::TEMPERATURE
+  );
 
-    availableSensors++;
-  }
+  const float indoorTemp = Sensors::meanByPurpose(
+    Sensors::Purpose::INDOOR_TEMP,
+    Sensors::ValueType::TEMPERATURE,
+    settings.heating.indoorTempAvgType
+  );
 
-  if (Sensors::existsConnectedSensorsByPurpose(Sensors::Purpose::HEATING_TEMP)) {
-    auto value = Sensors::getMeanValueByPurpose(Sensors::Purpose::HEATING_TEMP, Sensors::ValueType::PRIMARY);
-    if (value < lowTemp) {
-      lowTemp = value;
-    }
+  const float lowTemp = fminf(indoorTemp, fminf(heatingTemp, returnTemp));
 
-    availableSensors++;
-  }
-
-  if (Sensors::existsConnectedSensorsByPurpose(Sensors::Purpose::HEATING_RETURN_TEMP)) {
-    auto value = Sensors::getMeanValueByPurpose(Sensors::Purpose::HEATING_RETURN_TEMP, Sensors::ValueType::PRIMARY);
-    if (value < lowTemp) {
-      lowTemp = value;
-    }
-
-    availableSensors++;
-  }
-
-  if (availableSensors) {
+  if (std::isfinite(lowTemp)) {
     if (vars.master.heating.freezing) {
       if (lowTemp - static_cast<float>(settings.heating.freezeProtection.highTemp) + 0.0001f >= 0.0f) {
         vars.master.heating.freezing = false;
@@ -87,13 +75,13 @@ static Task emergencyTask("Emergency mode", [](void*) {
 
   // set outdoor sensor flag
   if (settings.equitherm.enabled) {
-    if (!Sensors::existsConnectedSensorsByPurpose(Sensors::Purpose::OUTDOOR_TEMP)) {
+    if (!Sensors::hasValueByPurpose(Sensors::Purpose::OUTDOOR_TEMP, Sensors::ValueType::TEMPERATURE)) {
       emergencyFlags |= 0b00000001;
     }
   }
 
   // set indoor sensor flags
-  if (!Sensors::existsConnectedSensorsByPurpose(Sensors::Purpose::INDOOR_TEMP)) {
+  if (!Sensors::hasValueByPurpose(Sensors::Purpose::INDOOR_TEMP, Sensors::ValueType::TEMPERATURE)) {
     if (!settings.equitherm.enabled && settings.pid.enabled) {
       emergencyFlags |= 0b00000010;
     }

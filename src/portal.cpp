@@ -394,7 +394,7 @@ static void restApi() {
     toJson(settings.cascadeControl, settingsDoc[S_CASCADE_CONTROL].to<JsonObject>());
 
     // Add sensor settings
-    for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxSensorId(); sensorId++) {
+    for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxId(); sensorId++) {
       if (const auto sensor = Sensors::getSettings(sensorId)) {
         auto sensorsettingsDoc = doc[S_SENSORS][sensorId].to<JsonObject>();
         toJson(sensorId, *sensor, sensorsettingsDoc);
@@ -720,7 +720,7 @@ static void restApi() {
     auto& responseDoc = response->getRoot();
 
     // Build sensor list
-    for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxSensorId(); sensorId++) {
+    for (uint8_t sensorId = 0; sensorId <= Sensors::getMaxId(); sensorId++) {
       if (detailed) {
         if (const auto snapshot = Sensors::getSnapshot(sensorId)) {
           responseDoc[sensorId][S_ENABLED] = snapshot->settings.enabled;
