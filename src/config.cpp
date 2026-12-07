@@ -3686,7 +3686,7 @@ SettingResult fromJson(const JsonVariantConst src, Sensors::Settings& dst) {
         valid = true;
 
       } else if (dst.type == Sensors::Type::NTC_10K_TEMP) {
-        valid = GPIO_IS_VALID_INPUT(value);
+        valid = GPIO_IS_VALID_ANALOG(value);
 
       } else {
         valid = GPIO_IS_VALID_INPUT(value) && GPIO_IS_VALID_OUTPUT(value);

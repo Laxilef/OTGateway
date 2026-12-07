@@ -246,5 +246,6 @@
 #endif
 
 #define GPIO_IS_VALID(gpioNum) ((gpioNum) != GPIO_IS_NOT_CONFIGURED && GPIO_IS_VALID_GPIO(gpioNum))
+#define GPIO_IS_VALID_ANALOG(gpioNum) ((gpioNum) != GPIO_IS_NOT_CONFIGURED && digitalPinToAnalogChannel(gpioNum) >= 0)
 #define GPIO_IS_VALID_INPUT(gpioNum) ((gpioNum) != GPIO_IS_NOT_CONFIGURED && GPIO_IS_VALID_INPUT_GPIO(gpioNum))
 #define GPIO_IS_VALID_OUTPUT(gpioNum) ((gpioNum) != GPIO_IS_NOT_CONFIGURED && GPIO_IS_VALID_OUTPUT_GPIO(gpioNum))

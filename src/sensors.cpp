@@ -585,6 +585,9 @@ static Task readNtcSensorsTask("Read NTC sensors", [](void*) {
 
     if (!sSensor->enabled || sSensor->type != Sensors::Type::NTC_10K_TEMP || sSensor->purpose == Sensors::Purpose::NOT_CONFIGURED) {
       continue;
+
+    } else if (!GPIO_IS_VALID_ANALOG(sSensor->gpio)) {
+      continue;
     }
 
     const auto value = analogReadMilliVolts(sSensor->gpio);
