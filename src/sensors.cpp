@@ -263,19 +263,16 @@ static void fillingAddressesDallasSensors() {
         continue;
       }
 
-      const bool addressSet = Sensors::setAddressById(sensorId, devAddr, [sensorId] {
-        requestReconfigureMqttSensor(sensorId);
+      if (Sensors::setAddressById(sensorId, devAddr)) {
+        ESP_LOGD(
+          L_SENSORS_DALLAS, "GPIO %hhu, sensor #%hhu '%s', set address: %hhX:%hhX:%hhX:%hhX:%hhX:%hhX:%hhX:%hhX",
+          sSensor->gpio, sensorId, sSensor->name,
+          devAddr[0], devAddr[1], devAddr[2], devAddr[3],
+          devAddr[4], devAddr[5], devAddr[6], devAddr[7]
+        );
+
         requestSaveSensorsSettings();
-      });
-      if (!addressSet) {
-        break;
       }
-      ESP_LOGD(
-        L_SENSORS_DALLAS, "GPIO %hhu, sensor #%hhu '%s', set address: %hhX:%hhX:%hhX:%hhX:%hhX:%hhX:%hhX:%hhX",
-        sSensor->gpio, sensorId, sSensor->name,
-        devAddr[0], devAddr[1], devAddr[2], devAddr[3],
-        devAddr[4], devAddr[5], devAddr[6], devAddr[7]
-      );
 
       break;
     }

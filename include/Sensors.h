@@ -7,7 +7,6 @@
 #include <string.h>
 
 #include <cmath>
-#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -140,6 +139,7 @@ public:
     if (settings == nullptr || !isValidSensorId(sensorId)) {
       return std::nullopt;
     }
+
     return settings[sensorId];
   }
 
@@ -148,6 +148,7 @@ public:
     if (settings == nullptr || results == nullptr || !isValidSensorId(sensorId)) {
       return std::nullopt;
     }
+
     return Snapshot{settings[sensorId], results[sensorId]};
   }
 
@@ -230,6 +231,7 @@ public:
     if (settings == nullptr || !isValidSensorId(id)) {
       return false;
     }
+
     return hasEnabledAndValid(settings[id]);
   }
 
@@ -355,6 +357,7 @@ public:
     float compensatedValue = value;
     float loggedValue;
     bool connectedChanged;
+
     {
       std::lock_guard<std::mutex> lock(mutex);
       if (settings == nullptr || results == nullptr || !isValidSensorId(sensorId) || !isValidValueId(valueId)) {
@@ -390,29 +393,36 @@ public:
 
       const auto now = millis();
       result.updatedAt = now;
+
       if (updateActivityAt) {
         result.activityAt = now;
       }
+
       connectedChanged = markConnected && !result.connected;
       if (connectedChanged) {
         result.connected = true;
       }
+
       memcpy(name, sensor.name, sizeof(name));
       loggedValue = result.values[valueId];
     }
+
     if (connectedChanged) {
       logConnectionStatus(sensorId, name, true);
     }
+
     ESP_LOGI(
       L_SENSORS, "#%hhu '%s' new value %hhu: %.2f, compensated: %.2f, raw: %.2f",
       sensorId, name, valueId, loggedValue, compensatedValue, value
     );
+
     return true;
   }
 
   static bool setManualValueById(uint8_t sensorId, float value, const UnitSystem srcUnit) {
     char name[sizeof(Settings::name)];
     bool connectedChanged;
+
     {
       std::lock_guard<std::mutex> lock(mutex);
       if (settings == nullptr || results == nullptr || !isValidSensorId(sensorId)) {
@@ -433,13 +443,16 @@ public:
       connectedChanged = applyConnectionStatus(sensorId, true, true);
       memcpy(name, sensor.name, sizeof(name));
     }
+
     if (connectedChanged) {
       logConnectionStatus(sensorId, name, true);
     }
+
     ESP_LOGI(
       L_SENSORS, "#%hhu '%s' new value %hhu: %.2f, compensated: %.2f, raw: %.2f",
       sensorId, name, static_cast<uint8_t>(ValueType::PRIMARY), value, value, value
     );
+
     return true;
   }
 
@@ -451,6 +464,7 @@ public:
     std::optional<uint8_t> sensorId;
     char name[sizeof(Settings::name)];
     bool connectedChanged = false;
+
     {
       std::lock_guard<std::mutex> lock(mutex);
       if (settings == nullptr || results == nullptr) {
@@ -476,50 +490,62 @@ public:
         results[id].values[static_cast<uint8_t>(ValueType::PRIMARY)] = value;
         connectedChanged = applyConnectionStatus(id, true, true);
         memcpy(name, sensor.name, sizeof(name));
+
         break;
       }
     }
+
     if (!sensorId) {
       return std::nullopt;
     }
+
     if (connectedChanged) {
       logConnectionStatus(*sensorId, name, true);
     }
+
     ESP_LOGI(
       L_SENSORS, "#%hhu '%s' new value %hhu: %.2f, compensated: %.2f, raw: %.2f",
       *sensorId, name, static_cast<uint8_t>(ValueType::PRIMARY), value, value, value
     );
+
     return sensorId;
   }
 
   static uint8_t setValueByType(Type type, float value, const ValueType valueType, const bool updateActivityAt = false, const bool markConnected = false) {
     uint8_t updated = 0;
+
     for (uint8_t sensorId = 0; sensorId <= getMaxSensorId(); sensorId++) {
       const auto sensor = getSettings(sensorId);
       if (!sensor || !sensor->enabled || sensor->type != type) {
         continue;
       }
+
       if (setValueById(sensorId, value, valueType, updateActivityAt, markConnected)) {
         updated++;
       }
     }
+
     return updated;
   }
 
   static bool setConnectionStatusById(const uint8_t sensorId, const bool status, const bool updateActivityAt = true) {
     char name[sizeof(Settings::name)];
     bool changed;
+
     {
       std::lock_guard<std::mutex> lock(mutex);
       if (settings == nullptr || results == nullptr || !isValidSensorId(sensorId)) {
         return false;
       }
+
       changed = applyConnectionStatus(sensorId, status, updateActivityAt);
       memcpy(name, settings[sensorId].name, sizeof(name));
     }
+
     if (changed) {
       logConnectionStatus(sensorId, name, status);
     }
+
     return true;
   }
 
@@ -528,23 +554,29 @@ public:
     for (uint8_t sensorId = 0; sensorId <= getMaxSensorId(); sensorId++) {
       char name[sizeof(Settings::name)];
       bool changed;
+
       {
         std::lock_guard<std::mutex> lock(mutex);
         if (settings == nullptr || results == nullptr) {
           return updated;
         }
+
         const auto& sensor = settings[sensorId];
         if (!sensor.enabled || sensor.type != type) {
           continue;
         }
+
         changed = applyConnectionStatus(sensorId, status, updateActivityAt);
         memcpy(name, sensor.name, sizeof(name));
       }
+
       if (changed) {
         logConnectionStatus(sensorId, name, status);
       }
+
       updated++;
     }
+
     return updated;
   }
 
@@ -559,26 +591,23 @@ public:
       results[sensorId].signalQuality = static_cast<uint8_t>(value);
       results[sensorId].updatedAt = millis();
     }
+
     return true;
   }
 
-  static bool setAddressById(uint8_t sensorId, const uint8_t* address, const std::function<void()>& onUpdated = nullptr) {
-    {
-      std::lock_guard<std::mutex> lock(mutex);
-      if (settings == nullptr || address == nullptr || !isValidSensorId(sensorId)) {
-        return false;
-      }
-
-      if (isEqualAddress(settings[sensorId].address, address)) {
-        return true;
-      }
-
-      memcpy(settings[sensorId].address, address, sizeof(Settings::address));
+  static bool setAddressById(uint8_t sensorId, const uint8_t* address) {
+    std::lock_guard<std::mutex> lock(mutex);
+    if (settings == nullptr || address == nullptr || !isValidSensorId(sensorId)) {
+      return false;
     }
 
-    if (onUpdated) {
-      onUpdated();
+    // Same address, no change needed
+    if (isEqualAddress(settings[sensorId].address, address)) {
+      return false;
     }
+
+    // Set address
+    memcpy(settings[sensorId].address, address, sizeof(Settings::address));
 
     return true;
   }
@@ -600,12 +629,15 @@ public:
           : wiredTimeout;
         disconnected = millis() - result.activityAt > timeout;
       }
+
       if (!disconnected) {
         return false;
       }
+
       applyConnectionStatus(sensorId, false, false);
       memcpy(name, sensor.name, sizeof(name));
     }
+
     logConnectionStatus(sensorId, name, false);
     return true;
   }
@@ -712,6 +744,7 @@ public:
       value.clear();
       return value;
     }
+
     value.erase(value.find_last_not_of(" \t\r\n\f\v") + 1);
     value.erase(0, first);
 
@@ -727,6 +760,7 @@ public:
   static std::string& makeSlug(std::string& result, std::string_view value, char separator = '_') {
     result.assign(value);
     cleanName(result);
+
     for (char& symbol : result) {
       if (symbol >= 'A' && symbol <= 'Z') {
         symbol += 'a' - 'A';
@@ -735,6 +769,7 @@ public:
         symbol = separator;
       }
     }
+
     return result;
   }
 
@@ -754,6 +789,7 @@ private:
     auto& result = results[sensorId];
     const bool changed = result.connected != status;
     result.connected = status;
+
     if (changed || updateActivityAt) {
       const auto now = millis();
       result.updatedAt = now;
@@ -761,6 +797,7 @@ private:
         result.activityAt = now;
       }
     }
+
     return changed;
   }
 
