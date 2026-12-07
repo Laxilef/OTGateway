@@ -1595,37 +1595,54 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
   // Publish one discovery config per tick, without retaining Component objects.
   if (!mqttPublishHaTask) {
     auto* task = new Task("Publish HA discovery", [](void*) {
-      static bool discoveryEnabled = settings.mqtt.homeAssistantDiscovery;
-      static UnitSystem unitSystem = settings.system.unitSystem;
-      static bool equithermEnabled = settings.equitherm.enabled;
-      static unsigned short interval = settings.mqtt.interval;
-      static uint8_t heatingMinTemp = vars.slave.heating.minTemp;
-      static uint8_t heatingMaxTemp = vars.slave.heating.maxTemp;
-      static bool dhwSupport = settings.opentherm.options.dhwSupport;
-      static bool smartControl = vars.master.heating.smartControl;
-      static float heatingMinSetpointTemp = vars.master.heating.minTemp;
-      static float heatingMaxSetpointTemp = vars.master.heating.maxTemp;
-      static uint8_t dhwMinTemp = settings.dhw.minTemp;
-      static uint8_t dhwMaxTemp = settings.dhw.maxTemp;
-      static uint8_t dhwBoilerMinTemp = vars.slave.dhw.minTemp;
-      static uint8_t dhwBoilerMaxTemp = vars.slave.dhw.maxTemp;
-
-      // Observe metadata dependencies regardless of the settings entry point.
-      if (discoveryEnabled != settings.mqtt.homeAssistantDiscovery) {
-        discoveryEnabled = settings.mqtt.homeAssistantDiscovery;
-        mqttHaRefreshRequested.store(true);
-      }
+      const bool discoveryEnabled = settings.mqtt.homeAssistantDiscovery;
+      const auto& discoveryPrefix = settings.mqtt.homeAssistantDiscoveryPrefix;
 
       // Apply the new discovery prefix and request a full HA refresh.
-      if (haDiscovery->getDiscoveryTopic() != settings.mqtt.homeAssistantDiscoveryPrefix) {
+      if (haDiscovery->getDiscoveryTopic() != discoveryPrefix) {
         const auto statusTopic = haDiscovery->getDiscoveryTopic() + "/status";
         mqttClient->unsubscribe(statusTopic.c_str());
-        haDiscovery->setDiscoveryTopic(settings.mqtt.homeAssistantDiscoveryPrefix);
+        haDiscovery->setDiscoveryTopic(discoveryPrefix);
         mqttHaRefreshRequested.store(true);
       }
 
-      if (unitSystem != settings.system.unitSystem) {
-        unitSystem = settings.system.unitSystem;
+      // Update the HA status subscription on a toggle or refresh
+      const bool refreshRequested = mqttHaRefreshRequested.exchange(false);
+      static bool localDiscoveryEnabled = discoveryEnabled;
+      if (localDiscoveryEnabled != discoveryEnabled || refreshRequested) {
+        localDiscoveryEnabled = discoveryEnabled;
+
+        const auto statusTopic = haDiscovery->getDiscoveryTopic() + "/status";
+        const auto topics = mqttClient->getSubscribedTopics();
+        const bool subscribed = std::find(topics.begin(), topics.end(), statusTopic) != topics.end();
+
+        if (discoveryEnabled) {
+          mqttHaPendingEntities.set();
+          mqttHaPendingSensors.set();
+
+          if (!subscribed) {
+            mqttClient->subscribe(statusTopic, [](const std::string&, const std::string_view& message) {
+              if (message == "online") {
+                mqttHaRefreshRequested.store(true);
+              }
+            });
+          }
+
+        } else if (subscribed) {
+          mqttClient->unsubscribe(statusTopic.c_str());
+        }
+      }
+
+      // Nothing if discovery is disabled.
+      if (!discoveryEnabled) {
+        return;
+      }
+
+      // Queue only the HA configs affected
+      // by settings or boiler state changes
+      static UnitSystem localUnitSystem = settings.system.unitSystem;
+      if (localUnitSystem != settings.system.unitSystem) {
+        localUnitSystem = settings.system.unitSystem;
         mqttHaPendingEntities
           .set(HA_ENTITY_HEATING_MIN_TEMP)
           .set(HA_ENTITY_HEATING_MAX_TEMP)
@@ -1638,31 +1655,36 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
         mqttHaPendingSensors.set();
       }
 
-      if (equithermEnabled != settings.equitherm.enabled) {
-        equithermEnabled = settings.equitherm.enabled;
+      static bool localEquithermEnabled = settings.equitherm.enabled;
+      if (localEquithermEnabled != settings.equitherm.enabled) {
+        localEquithermEnabled = settings.equitherm.enabled;
         mqttHaPendingEntities.set(HA_ENTITY_PID_MIN_TEMP);
         mqttHaPendingEntities.set(HA_ENTITY_PID_MAX_TEMP);
       }
 
-      if (interval != settings.mqtt.interval) {
-        interval = settings.mqtt.interval;
+      static unsigned short localInterval = settings.mqtt.interval;
+      if (localInterval != settings.mqtt.interval) {
+        localInterval = settings.mqtt.interval;
         mqttHaPendingEntities.set();
       }
 
-      if (heatingMinTemp != vars.slave.heating.minTemp) {
-        heatingMinTemp = vars.slave.heating.minTemp;
+      static uint8_t localHeatingMinTemp = vars.slave.heating.minTemp;
+      if (localHeatingMinTemp != vars.slave.heating.minTemp) {
+        localHeatingMinTemp = vars.slave.heating.minTemp;
         mqttHaPendingEntities.set(HA_ENTITY_HEATING_MIN_TEMP);
         mqttHaPendingEntities.set(HA_ENTITY_HEATING_MAX_TEMP);
       }
 
-      if (heatingMaxTemp != vars.slave.heating.maxTemp) {
-        heatingMaxTemp = vars.slave.heating.maxTemp;
+      static uint8_t localHeatingMaxTemp = vars.slave.heating.maxTemp;
+      if (localHeatingMaxTemp != vars.slave.heating.maxTemp) {
+        localHeatingMaxTemp = vars.slave.heating.maxTemp;
         mqttHaPendingEntities.set(HA_ENTITY_HEATING_MIN_TEMP);
         mqttHaPendingEntities.set(HA_ENTITY_HEATING_MAX_TEMP);
       }
 
-      if (dhwSupport != settings.opentherm.options.dhwSupport) {
-        dhwSupport = settings.opentherm.options.dhwSupport;
+      static bool localDhwSupport = settings.opentherm.options.dhwSupport;
+      if (localDhwSupport != settings.opentherm.options.dhwSupport) {
+        localDhwSupport = settings.opentherm.options.dhwSupport;
         mqttHaPendingEntities
           .set(HA_ENTITY_DHW_MIN_TEMP)
           .set(HA_ENTITY_DHW_MAX_TEMP)
@@ -1671,69 +1693,58 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
           .set(HA_ENTITY_DHW_OVERHEAT);
       }
 
-      if (smartControl != vars.master.heating.smartControl) {
-        smartControl = vars.master.heating.smartControl;
+      static bool localSmartControl = vars.master.heating.smartControl;
+      if (localSmartControl != vars.master.heating.smartControl) {
+        localSmartControl = vars.master.heating.smartControl;
         mqttHaPendingEntities.set(HA_ENTITY_HEATING_CLIMATE);
       }
 
-      if (heatingMinSetpointTemp != vars.master.heating.minTemp) {
-        heatingMinSetpointTemp = vars.master.heating.minTemp;
+      static float localHeatingMinSetpointTemp = vars.master.heating.minTemp;
+      if (localHeatingMinSetpointTemp != vars.master.heating.minTemp) {
+        localHeatingMinSetpointTemp = vars.master.heating.minTemp;
         mqttHaPendingEntities.set(HA_ENTITY_HEATING_CLIMATE);
       }
 
-      if (heatingMaxSetpointTemp != vars.master.heating.maxTemp) {
-        heatingMaxSetpointTemp = vars.master.heating.maxTemp;
+      static float localHeatingMaxSetpointTemp = vars.master.heating.maxTemp;
+      if (localHeatingMaxSetpointTemp != vars.master.heating.maxTemp) {
+        localHeatingMaxSetpointTemp = vars.master.heating.maxTemp;
         mqttHaPendingEntities.set(HA_ENTITY_HEATING_CLIMATE);
       }
 
-      if (dhwMinTemp != settings.dhw.minTemp) {
-        dhwMinTemp = settings.dhw.minTemp;
+      static uint8_t localDhwMinTemp = settings.dhw.minTemp;
+      if (localDhwMinTemp != settings.dhw.minTemp) {
+        localDhwMinTemp = settings.dhw.minTemp;
         mqttHaPendingEntities.set(HA_ENTITY_DHW_CLIMATE);
       }
 
-      if (dhwMaxTemp != settings.dhw.maxTemp) {
-        dhwMaxTemp = settings.dhw.maxTemp;
+      static uint8_t localDhwMaxTemp = settings.dhw.maxTemp;
+      if (localDhwMaxTemp != settings.dhw.maxTemp) {
+        localDhwMaxTemp = settings.dhw.maxTemp;
         mqttHaPendingEntities.set(HA_ENTITY_DHW_CLIMATE);
       }
 
-      if (dhwBoilerMinTemp != vars.slave.dhw.minTemp) {
-        dhwBoilerMinTemp = vars.slave.dhw.minTemp;
+      static uint8_t localDhwBoilerMinTemp = vars.slave.dhw.minTemp;
+      if (localDhwBoilerMinTemp != vars.slave.dhw.minTemp) {
+        localDhwBoilerMinTemp = vars.slave.dhw.minTemp;
         mqttHaPendingEntities.set(HA_ENTITY_DHW_MIN_TEMP);
         mqttHaPendingEntities.set(HA_ENTITY_DHW_MAX_TEMP);
       }
 
-      if (dhwBoilerMaxTemp != vars.slave.dhw.maxTemp) {
-        dhwBoilerMaxTemp = vars.slave.dhw.maxTemp;
+      static uint8_t localDhwBoilerMaxTemp = vars.slave.dhw.maxTemp;
+      if (localDhwBoilerMaxTemp != vars.slave.dhw.maxTemp) {
+        localDhwBoilerMaxTemp = vars.slave.dhw.maxTemp;
         mqttHaPendingEntities.set(HA_ENTITY_DHW_MIN_TEMP);
         mqttHaPendingEntities.set(HA_ENTITY_DHW_MAX_TEMP);
       }
 
-      if (mqttHaRefreshRequested.exchange(false)) {
-        const auto statusTopic = haDiscovery->getDiscoveryTopic() + "/status";
-        const auto topics = mqttClient->getSubscribedTopics();
-        const bool subscribed = std::find(topics.begin(), topics.end(), statusTopic) != topics.end();
-
-        if (settings.mqtt.homeAssistantDiscovery && !subscribed) {
-          mqttClient->subscribe(statusTopic, [](const std::string&, const std::string_view& message) {
-            if (message == "online") {
-              mqttHaRefreshRequested.store(true);
-            }
-          });
-
-        } else if (!settings.mqtt.homeAssistantDiscovery && subscribed) {
-          mqttClient->unsubscribe(statusTopic.c_str());
-        }
-
-        mqttHaPendingEntities.set();
-        mqttHaPendingSensors.set();
-      }
-
+      // Publish or remove one HA entity
+      // per tick and retry on failure
       for (size_t index = 0; index < mqttHaPendingEntities.size(); index++) {
         if (!mqttHaPendingEntities.test(index)) {
           continue;
         }
 
-        const bool published = publishHaEntity(static_cast<HaEntity>(index), !settings.mqtt.homeAssistantDiscovery);
+        const bool published = publishHaEntity(static_cast<HaEntity>(index));
         if (published) {
           mqttHaPendingEntities.reset(index);
 
@@ -1744,22 +1755,14 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
         break;
       }
 
+      // Pass one sensor per tick to the MQTT reconfiguration queue
       for (uint8_t sensorId = 0; sensorId < SENSORS_AMOUNT; sensorId++) {
         if (!mqttHaPendingSensors.test(sensorId)) {
           continue;
         }
 
         mqttHaPendingSensors.reset(sensorId);
-        if (settings.mqtt.homeAssistantDiscovery) {
-          requestReconfigureMqttSensor(sensorId);
-
-        } else {
-          auto sensor = Sensors::getSettings(sensorId);
-          if (sensor) {
-            requestReconfigureMqttSensor(sensorId, std::move(sensor));
-          }
-        }
-
+        requestReconfigureMqttSensor(sensorId);
         break;
       }
     });
@@ -1774,8 +1777,11 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
   // Update HA discovery and retained sensor readings
   if (!mqttReconfigureSensorsTask) {
     auto* task = new Task("Reconfigure MQTT sensors", [](void*) {
+      const bool discoveryEnabled = settings.mqtt.homeAssistantDiscovery;
+      const auto& discoveryPrefix = settings.mqtt.homeAssistantDiscoveryPrefix;
+
       // Wait for the HA task to apply the new prefix
-      if (haDiscovery->getDiscoveryTopic() != settings.mqtt.homeAssistantDiscoveryPrefix) {
+      if (haDiscovery->getDiscoveryTopic() != discoveryPrefix) {
         return;
       }
 
@@ -1792,19 +1798,12 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
       lock.unlock();
 
       // Unpublish old topics
-      if (previousSettings) {
-        const bool metadataChanged = Sensors::isMetadataDifferent(previousSettings, nowSettings);
-
-        if (metadataChanged || !settings.mqtt.homeAssistantDiscovery) {
-          unpublishHaSensor(*previousSettings);
-        }
-
-        if (metadataChanged) {
-          purgeSensor(previousSettings->slug);
-        }
+      if (previousSettings && Sensors::isMetadataDifferent(previousSettings, nowSettings)) {
+        unpublishHaSensor(*previousSettings);
+        purgeSensor(previousSettings->slug);
       }
 
-      if (settings.mqtt.homeAssistantDiscovery && nowSettings) {
+      if (discoveryEnabled && nowSettings) {
         publishHaSensor(*nowSettings);
       }
 

@@ -129,7 +129,7 @@ std::string mqttTopic(const Parts&... parts) {
 
 // Home Assistant discovery
 extern std::unique_ptr<HA::Discovery> haDiscovery;
-bool publishHaEntity(HaEntity entityId, bool remove);
+bool publishHaEntity(HaEntity entityId, bool remove = false);
 void publishDynamicSensor(
   const Sensors::Settings& sensor,
   Sensors::ValueType valueType = Sensors::ValueType::PRIMARY, bool enabledByDefault = true
