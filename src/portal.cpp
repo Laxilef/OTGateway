@@ -791,7 +791,7 @@ static void restApi() {
 
     // Apply sensor settings
     Sensors::Settings previousSettings;
-    bool isDifferent = false;
+    bool metadataChanged = false;
     SettingResult result;
     {
       std::lock_guard<std::mutex> lock(Sensors::mutex);
@@ -799,40 +799,38 @@ static void restApi() {
         return request->send(404);
       }
 
-      auto& sensor = Sensors::settings[*sensorId];
-      previousSettings = sensor;
+      auto& nowSettings = Sensors::settings[*sensorId];
+      previousSettings = nowSettings;
+      result = fromJson(requestDoc, nowSettings);
 
-      result = fromJson(requestDoc, sensor);
       if (result.changed) {
-        isDifferent |= previousSettings.enabled != sensor.enabled;
-        isDifferent |= strcmp(previousSettings.name, sensor.name) != 0;
-        isDifferent |= strcmp(previousSettings.slug, sensor.slug) != 0;
-        isDifferent |= previousSettings.purpose != sensor.purpose;
-        isDifferent |= previousSettings.type != sensor.type;
-
-        bool resetResult = previousSettings.enabled != sensor.enabled;
-        resetResult |= previousSettings.type != sensor.type;
-        resetResult |= previousSettings.gpio != sensor.gpio;
-        resetResult |= !Sensors::isEqualAddress(previousSettings.address, sensor.address);
+        bool resetResult = previousSettings.enabled != nowSettings.enabled;
+        resetResult |= previousSettings.type != nowSettings.type;
+        resetResult |= previousSettings.gpio != nowSettings.gpio;
+        resetResult |= !Sensors::isEqualAddress(previousSettings.address, nowSettings.address);
 
         // A different source must provide its own readings and filter baseline.
         if (resetResult) {
           Sensors::results[*sensorId] = {};
           Sensors::results[*sensorId].updatedAt = millis();
         }
+
+        metadataChanged = Sensors::isMetadataDifferent(previousSettings, nowSettings);
       }
     }
 
-    if (result.changed) {
-      // Request MQTT sensor reconfiguration
-      if (isDifferent) {
-        requestReconfigureMqttSensor(*sensorId, previousSettings);
-      }
+    // Free memory
+    requestDoc.clear();
 
-      // Request sensor settings save
+    // Request MQTT sensor reconfiguration if needed
+    if (metadataChanged) {
+      requestReconfigureMqttSensor(*sensorId, previousSettings);
+    }
+
+    // Request save sensor settings if changed
+    if (result.changed) {
       requestSaveSensorsSettings();
     }
-    requestDoc.clear();
 
     // If the noresponse parameter is provided,
     // simply return HTTP 200/201 with an empty body.

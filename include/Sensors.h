@@ -192,12 +192,24 @@ public:
     return memcmp(addr1, addr2, length) == 0;
   }
 
-  static bool isDifferent(const Settings& previous, const Settings& current) {
+  static bool isMetadataDifferent(const Settings& previous, const Settings& current) {
     return previous.enabled != current.enabled ||
            strcmp(previous.name, current.name) != 0 ||
            strcmp(previous.slug, current.slug) != 0 ||
            previous.purpose != current.purpose ||
-           previous.type != current.type ||
+           previous.type != current.type;
+  }
+
+  static bool isMetadataDifferent(const std::optional<Settings>& previous, const std::optional<Settings>& current) {
+    if (previous && current) {
+      return isMetadataDifferent(*previous, *current);
+    }
+
+    return previous.has_value() != current.has_value();
+  }
+
+  static bool isDifferent(const Settings& previous, const Settings& current) {
+    return isMetadataDifferent(previous, current) ||
            previous.gpio != current.gpio ||
            !isEqualAddress(previous.address, current.address) ||
            isFloatDifferent(previous.offset, current.offset, 0.0001f) ||

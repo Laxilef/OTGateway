@@ -1114,6 +1114,72 @@ static bool publishSensor(const Sensors::Settings& sensor, const Sensors::Result
   return true;
 }
 
+static void publishHaSensor(const Sensors::Settings& sensor) {
+  if (!Sensors::hasEnabledAndValid(sensor)) {
+    return;
+  }
+
+  if (sensor.type == Sensors::Type::BLUETOOTH || sensor.type == Sensors::Type::DALLAS_TEMP
+      || sensor.type == Sensors::Type::DHT11 || sensor.type == Sensors::Type::DHT22) {
+    publishConnectionDynamicSensor(sensor);
+    publishSignalQualityDynamicSensor(sensor);
+
+  } else if (sensor.type == Sensors::Type::NTC_10K_TEMP) {
+    publishConnectionDynamicSensor(sensor);
+  }
+
+  switch (sensor.type) {
+    case Sensors::Type::BLUETOOTH:
+      publishDynamicSensor(sensor, Sensors::ValueType::TEMPERATURE);
+      publishDynamicSensor(sensor, Sensors::ValueType::HUMIDITY);
+      publishDynamicSensor(sensor, Sensors::ValueType::BATTERY);
+      publishDynamicSensor(sensor, Sensors::ValueType::RSSI, false);
+      break;
+
+    case Sensors::Type::DHT11:
+    case Sensors::Type::DHT22:
+      publishDynamicSensor(sensor, Sensors::ValueType::TEMPERATURE);
+      publishDynamicSensor(sensor, Sensors::ValueType::HUMIDITY);
+      break;
+
+    case Sensors::Type::MANUAL:
+      publishDynamicManualSensor(sensor);
+      break;
+
+    default:
+      publishDynamicSensor(sensor);
+      break;
+  }
+}
+
+static void unpublishHaSensor(const Sensors::Settings& sensor) {
+  if (!Sensors::hasEnabledAndValid(sensor)) {
+    return;
+  }
+
+  deleteConnectionDynamicSensor(sensor);
+  deleteSignalQualityDynamicSensor(sensor);
+
+  switch (sensor.type) {
+    case Sensors::Type::BLUETOOTH:
+      deleteDynamicSensor(sensor, Sensors::ValueType::TEMPERATURE);
+      deleteDynamicSensor(sensor, Sensors::ValueType::HUMIDITY);
+      deleteDynamicSensor(sensor, Sensors::ValueType::BATTERY);
+      deleteDynamicSensor(sensor, Sensors::ValueType::RSSI);
+      break;
+
+    case Sensors::Type::DHT11:
+    case Sensors::Type::DHT22:
+      deleteDynamicSensor(sensor, Sensors::ValueType::TEMPERATURE);
+      deleteDynamicSensor(sensor, Sensors::ValueType::HUMIDITY);
+      break;
+
+    default:
+      deleteDynamicSensor(sensor);
+      break;
+  }
+}
+
 static bool purgeSensor(const char* slug) {
   if (slug == nullptr || !slug[0]) {
     return true;
@@ -1705,9 +1771,10 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
     mqttPublishHaTask = task;
   }
 
-  // Rebuild sensor discovery and clear old readings in the same queue handler.
+  // Update HA discovery and retained sensor readings
   if (!mqttReconfigureSensorsTask) {
     auto* task = new Task("Reconfigure MQTT sensors", [](void*) {
+      // Wait for the HA task to apply the new prefix
       if (haDiscovery->getDiscoveryTopic() != settings.mqtt.homeAssistantDiscoveryPrefix) {
         return;
       }
@@ -1717,85 +1784,28 @@ Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {
         return;
       }
 
-      MqttSensorChange change = mqttSensorChanges.front();
-      const auto sensor = Sensors::getSettings(change.sensorId);
+      // Give item from queue
+      const auto [sensorId, previousSettings] = mqttSensorChanges.front();
+      const auto nowSettings = Sensors::getSettings(sensorId);
       mqttSensorChanges.pop_front();
-      mqttPublishedSensorAt[change.sensorId] = 0;
+      mqttPublishedSensorAt[sensorId] = 0;
       lock.unlock();
 
-      const auto& [sensorId, prevSettings] = change;
-      const bool metadataChanged =
-          prevSettings &&
-          (!sensor ||
-           prevSettings->enabled != sensor->enabled ||
-           strcmp(prevSettings->name, sensor->name) != 0 ||
-           strcmp(prevSettings->slug, sensor->slug) != 0 ||
-           prevSettings->purpose != sensor->purpose ||
-           prevSettings->type != sensor->type);
+      // Unpublish old topics
+      if (previousSettings) {
+        const bool metadataChanged = Sensors::isMetadataDifferent(previousSettings, nowSettings);
 
-      // Metadata changes replace entities; disabling discovery removes them.
-      if (prevSettings && Sensors::hasEnabledAndValid(*prevSettings)
-          && (metadataChanged || !settings.mqtt.homeAssistantDiscovery)) {
-        deleteConnectionDynamicSensor(*prevSettings);
-        deleteSignalQualityDynamicSensor(*prevSettings);
+        if (metadataChanged || !settings.mqtt.homeAssistantDiscovery) {
+          unpublishHaSensor(*previousSettings);
+        }
 
-        switch (prevSettings->type) {
-          case Sensors::Type::BLUETOOTH:
-            deleteDynamicSensor(*prevSettings, Sensors::ValueType::TEMPERATURE);
-            deleteDynamicSensor(*prevSettings, Sensors::ValueType::HUMIDITY);
-            deleteDynamicSensor(*prevSettings, Sensors::ValueType::BATTERY);
-            deleteDynamicSensor(*prevSettings, Sensors::ValueType::RSSI);
-            break;
-
-          case Sensors::Type::DHT11:
-          case Sensors::Type::DHT22:
-            deleteDynamicSensor(*prevSettings, Sensors::ValueType::TEMPERATURE);
-            deleteDynamicSensor(*prevSettings, Sensors::ValueType::HUMIDITY);
-            break;
-
-          default:
-            deleteDynamicSensor(*prevSettings);
-            break;
+        if (metadataChanged) {
+          purgeSensor(previousSettings->slug);
         }
       }
 
-      // Hardware, calibration and discovery-only refreshes keep retained readings.
-      if (prevSettings && prevSettings->slug[0] && metadataChanged) {
-        purgeSensor(prevSettings->slug);
-      }
-
-      if (settings.mqtt.homeAssistantDiscovery && sensor && Sensors::hasEnabledAndValid(*sensor)) {
-        if (sensor->type == Sensors::Type::BLUETOOTH || sensor->type == Sensors::Type::DALLAS_TEMP
-            || sensor->type == Sensors::Type::DHT11 || sensor->type == Sensors::Type::DHT22) {
-          publishConnectionDynamicSensor(*sensor);
-          publishSignalQualityDynamicSensor(*sensor);
-
-        } else if (sensor->type == Sensors::Type::NTC_10K_TEMP) {
-          publishConnectionDynamicSensor(*sensor);
-        }
-
-        switch (sensor->type) {
-          case Sensors::Type::BLUETOOTH:
-            publishDynamicSensor(*sensor, Sensors::ValueType::TEMPERATURE);
-            publishDynamicSensor(*sensor, Sensors::ValueType::HUMIDITY);
-            publishDynamicSensor(*sensor, Sensors::ValueType::BATTERY);
-            publishDynamicSensor(*sensor, Sensors::ValueType::RSSI, false);
-            break;
-
-          case Sensors::Type::DHT11:
-          case Sensors::Type::DHT22:
-            publishDynamicSensor(*sensor, Sensors::ValueType::TEMPERATURE);
-            publishDynamicSensor(*sensor, Sensors::ValueType::HUMIDITY);
-            break;
-
-          case Sensors::Type::MANUAL:
-            publishDynamicManualSensor(*sensor);
-            break;
-
-          default:
-            publishDynamicSensor(*sensor);
-            break;
-        }
+      if (settings.mqtt.homeAssistantDiscovery && nowSettings) {
+        publishHaSensor(*nowSettings);
       }
 
       mqttPublishSensorsTask->requestEarlyRun();
