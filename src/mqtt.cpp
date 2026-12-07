@@ -1102,17 +1102,10 @@ static void publishHaSensor(const Sensors::Settings& sensor) {
     return;
   }
 
-  if (sensor.type == Sensors::Type::BLUETOOTH || sensor.type == Sensors::Type::DALLAS_TEMP
-      || sensor.type == Sensors::Type::DHT11 || sensor.type == Sensors::Type::DHT22) {
-    publishConnectionDynamicSensor(sensor);
-    publishSignalQualityDynamicSensor(sensor);
-
-  } else if (sensor.type == Sensors::Type::NTC_10K_TEMP) {
-    publishConnectionDynamicSensor(sensor);
-  }
-
   switch (sensor.type) {
     case Sensors::Type::BLUETOOTH:
+      publishConnectionDynamicSensor(sensor);
+      publishSignalQualityDynamicSensor(sensor);
       publishDynamicSensor(sensor, Sensors::ValueType::TEMPERATURE);
       publishDynamicSensor(sensor, Sensors::ValueType::HUMIDITY);
       publishDynamicSensor(sensor, Sensors::ValueType::BATTERY);
@@ -1121,8 +1114,21 @@ static void publishHaSensor(const Sensors::Settings& sensor) {
 
     case Sensors::Type::DHT11:
     case Sensors::Type::DHT22:
+      publishConnectionDynamicSensor(sensor);
+      publishSignalQualityDynamicSensor(sensor);
       publishDynamicSensor(sensor, Sensors::ValueType::TEMPERATURE);
       publishDynamicSensor(sensor, Sensors::ValueType::HUMIDITY);
+      break;
+
+    case Sensors::Type::DALLAS_TEMP:
+      publishConnectionDynamicSensor(sensor);
+      publishSignalQualityDynamicSensor(sensor);
+      publishDynamicSensor(sensor);
+      break;
+
+    case Sensors::Type::NTC_10K_TEMP:
+      publishConnectionDynamicSensor(sensor);
+      publishDynamicSensor(sensor);
       break;
 
     case Sensors::Type::MANUAL:
@@ -1140,11 +1146,10 @@ static void unpublishHaSensor(const Sensors::Settings& sensor) {
     return;
   }
 
-  deleteConnectionDynamicSensor(sensor);
-  deleteSignalQualityDynamicSensor(sensor);
-
   switch (sensor.type) {
     case Sensors::Type::BLUETOOTH:
+      deleteConnectionDynamicSensor(sensor);
+      deleteSignalQualityDynamicSensor(sensor);
       deleteDynamicSensor(sensor, Sensors::ValueType::TEMPERATURE);
       deleteDynamicSensor(sensor, Sensors::ValueType::HUMIDITY);
       deleteDynamicSensor(sensor, Sensors::ValueType::BATTERY);
@@ -1153,8 +1158,21 @@ static void unpublishHaSensor(const Sensors::Settings& sensor) {
 
     case Sensors::Type::DHT11:
     case Sensors::Type::DHT22:
+      deleteConnectionDynamicSensor(sensor);
+      deleteSignalQualityDynamicSensor(sensor);
       deleteDynamicSensor(sensor, Sensors::ValueType::TEMPERATURE);
       deleteDynamicSensor(sensor, Sensors::ValueType::HUMIDITY);
+      break;
+
+    case Sensors::Type::DALLAS_TEMP:
+      deleteConnectionDynamicSensor(sensor);
+      deleteSignalQualityDynamicSensor(sensor);
+      deleteDynamicSensor(sensor);
+      break;
+
+    case Sensors::Type::NTC_10K_TEMP:
+      deleteConnectionDynamicSensor(sensor);
+      deleteDynamicSensor(sensor);
       break;
 
     default:

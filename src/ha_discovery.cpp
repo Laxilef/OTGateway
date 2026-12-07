@@ -908,12 +908,6 @@ static const char* getDynamicSensorIcon(Sensors::Purpose purpose) {
 }
 
 void publishDynamicSensor(const Sensors::Settings& sensor, Sensors::ValueType valueType, bool enabledByDefault) {
-  #if !USE_BLE
-  if (sensor.type == Sensors::Type::BLUETOOTH) {
-    return;
-  }
-  #endif
-
   auto id = makeDynamicSensorId(sensor, valueType);
   if (id.empty()) {
     return;
