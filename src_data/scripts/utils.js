@@ -126,7 +126,7 @@ const setStatus = (selector, state, color = undefined, parent = undefined) => {
     return;
   }
 
-  item.classList.forEach(cName => {
+  [...item.classList].forEach(cName => {
     if (cName.indexOf("icons-") === 0) {
       item.classList.remove(cName);
     }
