@@ -3823,19 +3823,20 @@ JsonVariant toJson(const Sensors::Settings& sSensor, const Sensors::Result& rSen
   dst[S_CONNECTED] = rSensor.connected;
   dst[S_SIGNAL_QUALITY] = rSensor.signalQuality;
 
-  if (sSensor.type == Sensors::Type::BLUETOOTH) {
-    dst[S_TEMPERATURE] = roundf(convertTemp(rSensor.values[static_cast<uint8_t>(Sensors::ValueType::TEMPERATURE)], UnitSystem::METRIC, settings.system.unitSystem), 3);
-    dst[S_HUMIDITY] = roundf(rSensor.values[static_cast<uint8_t>(Sensors::ValueType::HUMIDITY)], 3);
-    dst[S_BATTERY] = roundf(rSensor.values[static_cast<uint8_t>(Sensors::ValueType::BATTERY)], 1);
-    dst[S_RSSI] = roundf(rSensor.values[static_cast<uint8_t>(Sensors::ValueType::RSSI)], 0);
+  const auto& [primary, humidity, battery, rssi] = rSensor.values;
+  if (sSensor.type == Sensors::Type::BLUETOOTH || sSensor.type == Sensors::Type::DHT11 || sSensor.type == Sensors::Type::DHT22) {
+    dst[S_TEMPERATURE] = roundf(convertTemp(primary, UnitSystem::METRIC, settings.system.unitSystem), 3);
+    dst[S_HUMIDITY] = roundf(humidity, 3);
 
-  } else if (sSensor.type == Sensors::Type::DHT11 || sSensor.type == Sensors::Type::DHT22) {
-    dst[S_TEMPERATURE] = roundf(convertTemp(rSensor.values[static_cast<uint8_t>(Sensors::ValueType::TEMPERATURE)], UnitSystem::METRIC, settings.system.unitSystem), 3);
-    dst[S_HUMIDITY] = roundf(rSensor.values[static_cast<uint8_t>(Sensors::ValueType::HUMIDITY)], 3);
+    if (sSensor.type == Sensors::Type::BLUETOOTH) {
+      dst[S_BATTERY] = roundf(battery, 1);
+      dst[S_RSSI] = roundf(rssi, 0);
+    }
 
   } else {
-    dst[S_VALUE] = roundf(Sensors::convertValue(sSensor, Sensors::ValueType::PRIMARY, rSensor.values[static_cast<uint8_t>(Sensors::ValueType::PRIMARY)], UnitSystem::METRIC, settings.system.unitSystem), 3);
+    dst[S_VALUE] = roundf(Sensors::convertValue(sSensor, Sensors::ValueType::PRIMARY, primary, UnitSystem::METRIC, settings.system.unitSystem), 3);
   }
+
   return dst;
 }
 
@@ -3843,6 +3844,7 @@ JsonVariant toJson(const uint8_t sensorId, JsonVariant dst) {
   if (const auto snapshot = Sensors::getSnapshot(sensorId)) {
     return toJson(snapshot->settings, snapshot->result, dst);
   }
+
   return dst;
 }
 

@@ -114,8 +114,7 @@ static bool publishValue(const std::string& topic, bool value) {
 
 static bool publishValue(const std::string& topic, float value, uint8_t decimals = 2) {
   if (!std::isfinite(value)) {
-    // Remove an obsolete retained reading instead of publishing nan/inf.
-    return publishValue(topic, "");
+    return publishValue(topic, S_NULL);
   }
 
   char payload[64];
@@ -1056,62 +1055,46 @@ static bool publishSensor(const Sensors::Settings& sensor, const Sensors::Result
     return false;
   }
 
-  if (!publishValue(mqttTopic(S_SENSORS, sensor.slug, S_CONNECTED), result.connected)) {
-    return false;
+  // Connected topic for all sensors
+  bool published = publishValue(mqttTopic(S_SENSORS, sensor.slug, S_CONNECTED), result.connected);
+
+  // Values
+  const auto& [primary, humidity, battery, rssi] = result.values;
+  const float convertedPrimary = Sensors::convertValue(
+    sensor,
+    Sensors::ValueType::PRIMARY,
+    primary,
+    UnitSystem::METRIC,
+    settings.system.unitSystem
+  );
+
+  switch (sensor.type) {
+    case Sensors::Type::BLUETOOTH:
+      published &= publishValue(mqttTopic(S_SENSORS, sensor.slug, S_SIGNAL_QUALITY), std::to_string(result.signalQuality));
+      published &= publishValue(mqttTopic(S_SENSORS, sensor.slug, S_TEMPERATURE), convertedPrimary, 3);
+      published &= publishValue(mqttTopic(S_SENSORS, sensor.slug, S_HUMIDITY), humidity, 3);
+      published &= publishValue(mqttTopic(S_SENSORS, sensor.slug, S_BATTERY), battery, 1);
+      published &= publishValue(mqttTopic(S_SENSORS, sensor.slug, S_RSSI), rssi, 0);
+      break;
+
+    case Sensors::Type::DHT11:
+    case Sensors::Type::DHT22:
+      published &= publishValue(mqttTopic(S_SENSORS, sensor.slug, S_SIGNAL_QUALITY), std::to_string(result.signalQuality));
+      published &= publishValue(mqttTopic(S_SENSORS, sensor.slug, S_TEMPERATURE), convertedPrimary, 3);
+      published &= publishValue(mqttTopic(S_SENSORS, sensor.slug, S_HUMIDITY), humidity, 3);
+      break;
+
+    case Sensors::Type::DALLAS_TEMP:
+      published &= publishValue(mqttTopic(S_SENSORS, sensor.slug, S_SIGNAL_QUALITY), std::to_string(result.signalQuality));
+      published &= publishValue(mqttTopic(S_SENSORS, sensor.slug, S_VALUE), convertedPrimary, 3);
+      break;
+
+    default:
+      published &= publishValue(mqttTopic(S_SENSORS, sensor.slug, S_VALUE), convertedPrimary, 3);
+      break;
   }
 
-  if (sensor.type == Sensors::Type::BLUETOOTH || sensor.type == Sensors::Type::DALLAS_TEMP
-      || sensor.type == Sensors::Type::DHT11 || sensor.type == Sensors::Type::DHT22) {
-    if (!publishValue(mqttTopic(S_SENSORS, sensor.slug, S_SIGNAL_QUALITY), std::to_string(result.signalQuality))) {
-      return false;
-    }
-  }
-
-  if (sensor.type == Sensors::Type::BLUETOOTH || sensor.type == Sensors::Type::DHT11 || sensor.type == Sensors::Type::DHT22) {
-    const bool published = publishValue(
-      mqttTopic(S_SENSORS, sensor.slug, S_TEMPERATURE),
-      convertTemp(
-        result.values[static_cast<uint8_t>(Sensors::ValueType::TEMPERATURE)],
-        UnitSystem::METRIC, settings.system.unitSystem
-      ),
-      3
-    );
-
-    if (!published) {
-      return false;
-    }
-
-    if (!publishValue(mqttTopic(S_SENSORS, sensor.slug, S_HUMIDITY), result.values[static_cast<uint8_t>(Sensors::ValueType::HUMIDITY)], 3)) {
-      return false;
-    }
-
-    if (sensor.type == Sensors::Type::BLUETOOTH) {
-      if (!publishValue(mqttTopic(S_SENSORS, sensor.slug, S_BATTERY), result.values[static_cast<uint8_t>(Sensors::ValueType::BATTERY)], 1)) {
-        return false;
-      }
-
-      if (!publishValue(mqttTopic(S_SENSORS, sensor.slug, S_RSSI), result.values[static_cast<uint8_t>(Sensors::ValueType::RSSI)], 0)) {
-        return false;
-      }
-    }
-
-  } else {
-    const bool published = publishValue(
-      mqttTopic(S_SENSORS, sensor.slug, S_VALUE),
-      Sensors::convertValue(
-        sensor, Sensors::ValueType::PRIMARY,
-        result.values[static_cast<uint8_t>(Sensors::ValueType::PRIMARY)],
-        UnitSystem::METRIC, settings.system.unitSystem
-      ),
-      3
-    );
-
-    if (!published) {
-      return false;
-    }
-  }
-
-  return true;
+  return published;
 }
 
 static void publishHaSensor(const Sensors::Settings& sensor) {

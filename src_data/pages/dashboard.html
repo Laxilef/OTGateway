@@ -799,25 +799,25 @@
                 statusNode.dataset.tooltip = `${sData.signal_quality}%`;
               }
 
-              if (sData.value !== undefined) {
+              if (Number.isFinite(sData.value)) {
                 const sUnit = purposeUnit(sData.purpose, unitSystem);
                 appendValue(".sValue", `<b>${sData.value.toFixed(2)}</b> ${sUnit !== null ? sUnit : ``}`, `<br />`, sensorNode);
               }
 
-              if (sData.temperature !== undefined) {
+              if (Number.isFinite(sData.temperature)) {
                 const sUnit = temperatureUnit(unitSystem);
                 appendValue(".sValue", `${i18n('dashboard.sensors.values.temp')}: <b>${sData.temperature.toFixed(2)}</b> ${sUnit !== null ? sUnit : ``}`, `<br />`, sensorNode);
               }
 
-              if (sData.humidity !== undefined) {
+              if (Number.isFinite(sData.humidity)) {
                 appendValue(".sValue", `${i18n('dashboard.sensors.values.humidity')}: <b>${sData.humidity.toFixed(2)}</b> %`, `<br />`, sensorNode);
               }
 
-              if (sData.battery !== undefined) {
+              if (Number.isFinite(sData.battery)) {
                 appendValue(".sValue", `${i18n('dashboard.sensors.values.battery')}: <b>${sData.battery.toFixed(2)}</b> %`, `<br />`, sensorNode);
               }
 
-              if (sData.rssi !== undefined) {
+              if (Number.isFinite(sData.rssi)) {
                 appendValue(".sValue", `${i18n('dashboard.sensors.values.rssi')}: <b>${sData.rssi.toFixed(0)}</b> ${i18n('units.dbm')}`, `<br />`, sensorNode);
               }
             }

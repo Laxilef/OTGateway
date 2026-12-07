@@ -2,6 +2,8 @@
 
 std::unique_ptr<HA::Discovery> haDiscovery;
 
+inline const char S_DYNAMIC_SENSOR_VALUE_TEMPLATE[] = "{{ none if value == 'null' else value }}";
+
 bool publishHaEntity(HaEntity entityId, bool remove) {
   std::unique_ptr<HA::Component> entity;
   const UnitSystem unit = settings.system.unitSystem;
@@ -919,6 +921,7 @@ void publishDynamicSensor(const Sensors::Settings& sensor, Sensors::ValueType va
 
   const UnitSystem unit = settings.system.unitSystem;
   auto entity = std::make_unique<HA::Gauge>(std::move(id), sensor.name);
+  entity->valueTemplate = S_DYNAMIC_SENSOR_VALUE_TEMPLATE;
   entity->icon = getDynamicSensorIcon(sensor.purpose);
   entity->availabilityTopic = mqttTopic(S_SENSORS, sensor.slug, S_CONNECTED);
   entity->payloadAvailable = S_TRUE;
@@ -1053,6 +1056,7 @@ void publishDynamicManualSensor(const Sensors::Settings& sensor, bool enabledByD
 
   const UnitSystem unit = settings.system.unitSystem;
   auto entity = std::make_unique<HA::Number>(std::move(id), sensor.name);
+  entity->valueTemplate = S_DYNAMIC_SENSOR_VALUE_TEMPLATE;
   entity->icon = getDynamicSensorIcon(sensor.purpose);
   entity->category = HA::Category::CONFIG;
   entity->enabledByDefault = enabledByDefault;

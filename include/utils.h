@@ -145,11 +145,14 @@ inline float f2c(float value) {
 }
 
 inline float convertTemp(float value, const UnitSystem unitFrom, const UnitSystem unitTo) {
-  if (unitFrom == UnitSystem::METRIC && unitTo == UnitSystem::IMPERIAL) {
-    value = c2f(value);
+  if (!std::isfinite(value)) {
+    return value;
+
+  } else if (unitFrom == UnitSystem::METRIC && unitTo == UnitSystem::IMPERIAL) {
+    return c2f(value);
 
   } else if (unitFrom == UnitSystem::IMPERIAL && unitTo == UnitSystem::METRIC) {
-    value = f2c(value);
+    return f2c(value);
   }
 
   return value;
@@ -176,7 +179,10 @@ inline bool isFloatDifferent(float first, float second, float tolerance) {
 }
 
 inline float roundf(float value, uint8_t decimals = 2) {
-  if (decimals == 0) {
+  if (!std::isfinite(value)) {
+    return value;
+
+  } else if (decimals == 0) {
     return std::round(value);
 
   } else if (abs(value) < 0.00000001f) {

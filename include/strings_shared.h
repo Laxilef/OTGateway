@@ -157,6 +157,7 @@ inline const char S_SLUG[]                                 = "slug";
 inline const char S_NATIVE_OTC[]                           = "native_otc";
 inline const char S_NETWORK[]                              = "network";
 inline const char S_NTP[]                                  = "ntp";
+inline const char S_NULL[]                                 = "null";
 inline const char S_OFFSET[]                               = "offset";
 inline const char S_ON_ENABLED_HEATING[]                   = "on_enabled_heating";
 inline const char S_ON_FAULT[]                             = "on_fault";
