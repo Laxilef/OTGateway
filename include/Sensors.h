@@ -94,6 +94,25 @@ public:
     RSSI        = 3
   };
 
+  static inline const char* toString(ValueType valueType) {
+    switch (valueType) {
+      case ValueType::PRIMARY: // TEMPERATURE is an alias for PRIMARY.
+        return S_PRIMARY;
+
+      case ValueType::HUMIDITY:
+        return S_HUMIDITY;
+
+      case ValueType::BATTERY:
+        return S_BATTERY;
+
+      case ValueType::RSSI:
+        return S_RSSI;
+
+      default:
+        return S_UNKNOWN;
+    }
+  }
+
   enum class AverageType : uint8_t {
     MEAN    = 0,
     MINIMUM = 1,
@@ -722,7 +741,7 @@ private:
     const bool hadValue = std::isfinite(previousValue);
 
     float compensatedValue = newValue;
-    float nextValue = newValue;
+    float value = newValue;
     if (sensorSettings.type != Type::HEATING_SETPOINT_TEMP && sensorSettings.type != Type::MANUAL) {
       if (valueType == ValueType::PRIMARY) {
         if (fabsf(sensorSettings.factor) > 0.001f) {
@@ -734,16 +753,16 @@ private:
         }
       }
 
-      nextValue = hadValue && sensorSettings.filtering
+      value = hadValue && sensorSettings.filtering
         ? previousValue + (compensatedValue - previousValue) * sensorSettings.filteringFactor
         : compensatedValue;
     }
 
-    if (!std::isfinite(nextValue)) {
+    if (!std::isfinite(value)) {
       return false;
     }
 
-    sensorResult.values[valueId] = nextValue;
+    sensorResult.values[valueId] = value;
 
     const auto now = millis();
     const auto previousQuality = sensorResult.signalQuality;
@@ -758,20 +777,21 @@ private:
       sensorResult.signalQuality = bluetoothRssiToQuality(newValue);
     }
 
-    if (!hadValue || connectedChanged) {
-      sensorResult.updatedAt = now;
-
-    } else if (sensorResult.signalQuality != previousQuality || isFloatDifferent(previousValue, nextValue, 0.0001f)) {
+    bool changed = !hadValue;
+    changed |= connectedChanged;
+    changed |= sensorResult.signalQuality != previousQuality;
+    changed |= isFloatDifferent(previousValue, value, 0.0001f);
+    if (changed) {
       sensorResult.updatedAt = now;
     }
 
     const char* connection = connectionText(sensorResult.connected, connectedChanged);
     lock.unlock();
 
-    static constexpr const char* valueTypeNames[] = {"primary/temp", S_HUMIDITY, S_BATTERY, S_RSSI};
-    ESP_LOGI(
-      L_SENSORS, "ID %hhu, %s (%hhu); conn: %s; raw: %.2f; comp: %.2f; result %.2f",
-      sensorId, valueTypeNames[valueId], valueId, connection, newValue, compensatedValue, nextValue
+    ESP_LOG_LEVEL_LOCAL(
+      changed ? ESP_LOG_INFO : ESP_LOG_DEBUG,
+      L_SENSORS, "ID %hhu, %s (%hhu); conn: %s; raw: %.2f; comp: %.2f; set value: %.2f",
+      sensorId, toString(valueType), valueId, connection, newValue, compensatedValue, value
     );
 
     return true;

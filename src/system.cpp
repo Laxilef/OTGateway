@@ -52,7 +52,7 @@ std::string getResetReason() {
 
     case ESP_RST_UNKNOWN:
     default:
-      value = "unknown";
+      value = S_UNKNOWN;
       break;
 
   }
