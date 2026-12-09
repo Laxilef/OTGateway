@@ -1386,9 +1386,11 @@
             cache: "no-cache",
             credentials: "include"
           });
+
           if (!response.ok) {
             throw new Error('Response not valid');
           }
+
           return response.json();
         };
 
@@ -1397,10 +1399,13 @@
           if (selector.options.length > 1) {
             return;
           }
+
           const response = await fetch("/static/timezones.json");
+
           if (!response.ok) {
             throw new Error('Response not valid');
           }
+
           const timezones = await response.json();
           for (const name in timezones) {
             selector.appendChild(new Option(name, timezones[name]));
@@ -1414,8 +1419,10 @@
               // The saved value must replace any older response still in flight.
               details.dataset.reload = '1';
             }
+
             return;
           }
+
           details.dataset.loading = '1';
           const busy = document.getElementById(`${form.id}-busy`);
 
@@ -1430,44 +1437,57 @@
               if (!details.open && result === null) {
                 return;
               }
+
               const section = form.dataset.section;
               const data = {};
+
               if (['heating', 'dhw', 'emergency', 'equitherm', 'pid'].includes(section)) {
                 data.system = await getSettings('system');
               }
+
               if (section === 'emergency') {
                 data.opentherm = await getSettings('opentherm');
                 if (!data.opentherm.options.native_otc) {
                   data.heating = await getSettings('heating');
                 }
+
               } else if (section === 'equitherm') {
                 data.heating = await getSettings('heating');
+
               } else if (section === 'pid') {
                 data.equitherm = await getSettings('equitherm');
               }
+
               data[section] = result === null ? await getSettings(section) : result;
+
               if (section === 'system') {
                 try {
                   await loadTimezones();
+
                 } catch (error) {
                   console.log(error);
                 }
               }
+
               if (details.dataset.reload === '1') {
                 return;
               }
+
               fillData(form, data);
               form.inert = false;
               loadedSettings[section] = data[section];
               details.dataset.preloaded = '1';
+
             } catch (error) {
               details.dataset.preloaded = '0';
               busy.setAttribute('aria-busy', false);
               busy.textContent = i18n('button.error');
               busy.classList.remove('hidden');
               console.log(error);
+
             } finally {
               details.dataset.loading = '0';
+
               if (details.dataset.reload === '1') {
                 details.dataset.reload = '0';
                 if (details.open) {
@@ -1482,6 +1502,7 @@
           const form = document.querySelector(selector);
           const details = form.closest('details');
           const section = form.dataset.section;
+
           details.addEventListener('toggle', () => {
             if (details.open && details.dataset.preloaded !== '1') {
               loadSection(form);
@@ -1492,6 +1513,7 @@
             // Reveal the field before the browser runs its submit-time validation.
             const field = form.querySelector('input:invalid, select:invalid, textarea:invalid');
             const closedDetails = field?.closest('details:not([open])');
+
             if (closedDetails) {
               closedDetails.open = true;
             }
@@ -1500,32 +1522,46 @@
           setupForm(selector, (result) => {
             const previous = loadedSettings[section];
             loadSection(form, result);
+
             let affected = [];
             if (section === 'system' && previous.unit_system !== result.unit_system) {
               affected = ['heating', 'dhw', 'emergency', 'equitherm', 'pid'];
+
             } else if (section === 'opentherm' && previous.options.native_otc !== result.options.native_otc) {
               affected = ['emergency', 'equitherm', 'pid'];
-            } else if (section === 'heating' && (previous.min_temp !== result.min_temp
-                || previous.max_temp !== result.max_temp || previous.target !== result.target)) {
+
+            } else if (section === 'heating' && previous.min_temp !== result.min_temp) {
               affected = ['emergency', 'equitherm'];
+
+            } else if (section === 'heating' && previous.max_temp !== result.max_temp) {
+              affected = ['emergency', 'equitherm'];
+
+            } else if (section === 'heating' && previous.target !== result.target) {
+              affected = ['emergency', 'equitherm'];
+
             } else if (section === 'equitherm' && previous.enabled !== result.enabled) {
               affected = ['pid'];
+
             } else if (section === 'pid' && previous.enabled !== result.enabled) {
               affected = ['equitherm'];
             }
+
             for (const otherForm of document.querySelectorAll('form[data-section]')) {
               if (affected.includes(otherForm.dataset.section)) {
                 const otherDetails = otherForm.closest('details');
                 otherDetails.dataset.preloaded = '0';
+
                 if (otherDetails.dataset.loading === '1') {
                   // Finish the old request, then read the normalized values again.
                   otherDetails.dataset.reload = '1';
+
                 } else if (otherDetails.open) {
                   loadSection(otherForm);
                 }
               }
             }
           }, noCastItems);
+
           if (details.open) {
             loadSection(form);
           }
