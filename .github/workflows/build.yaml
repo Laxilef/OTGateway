@@ -116,6 +116,13 @@ jobs:
           pip install --upgrade platformio
           pip install --upgrade intelhex
 
+      - name: Set unstable firmware version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && !github.event.deleted
+        run: |
+          version="unstable-$(git rev-parse --short HEAD)"
+          sed -i -E "s/^custom_version[[:blank:]]*=.*/custom_version = $version/" platformio.ini
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+
       - name: Set firmware version from tag
         if: startsWith(github.ref, 'refs/tags/v') && !github.event.deleted
         run: |
