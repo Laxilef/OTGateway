@@ -1418,9 +1418,11 @@
           }
           details.dataset.loading = '1';
           const busy = document.getElementById(`${form.id}-busy`);
+
+          // A dependent form can still display values in the previous units.
+          form.inert = true;
           busy.textContent = '';
-          busy.setAttribute('aria-busy', true);
-          setBusy(`#${busy.id}`, `#${form.id}`, true);
+          busy.setAttribute('aria-busy', form.classList.contains('hidden'));
 
           // Read one section at a time, including when several cards are opened.
           sectionLoading = sectionLoading.then(async () => {
@@ -1455,12 +1457,14 @@
                 return;
               }
               fillData(form, data);
+              form.inert = false;
               loadedSettings[section] = data[section];
               details.dataset.preloaded = '1';
             } catch (error) {
               details.dataset.preloaded = '0';
               busy.setAttribute('aria-busy', false);
               busy.textContent = i18n('button.error');
+              busy.classList.remove('hidden');
               console.log(error);
             } finally {
               details.dataset.loading = '0';
@@ -1483,6 +1487,16 @@
               loadSection(form);
             }
           });
+
+          form.querySelector('button[type="submit"]').addEventListener('click', () => {
+            // Reveal the field before the browser runs its submit-time validation.
+            const field = form.querySelector('input:invalid, select:invalid, textarea:invalid');
+            const closedDetails = field?.closest('details:not([open])');
+            if (closedDetails) {
+              closedDetails.open = true;
+            }
+          });
+
           setupForm(selector, (result) => {
             const previous = loadedSettings[section];
             loadSection(form, result);
