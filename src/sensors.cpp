@@ -413,8 +413,8 @@ static void scanBleSensors() {
     #endif
     pBLEScan->setDuplicateFilter(false);
     pBLEScan->setMaxResults(0);
-    pBLEScan->setInterval(10000);
-    pBLEScan->setWindow(10000);
+    pBLEScan->setInterval(7500);
+    pBLEScan->setWindow(7500);
 
     ESP_LOGI(L_SENSORS_BLE, "Scanning initialized");
   }
@@ -438,7 +438,13 @@ static void scanBleSensors() {
     activeScanBle = !activeScanBle;
     pBLEScan->setActiveScan(activeScanBle);
 
-    if (pBLEScan->start(30000, false, false)) {
+    #if MYNEWT_VAL(BLE_EXT_ADV)
+    constexpr uint32_t scanDuration = 45000; // window (7500) x 3 channels x 2 PHY
+    #else
+    constexpr uint32_t scanDuration = 22500; // window (7500) x 3 channels
+    #endif
+
+    if (pBLEScan->start(scanDuration, false, false)) {
       ESP_LOGI(
         L_SENSORS_BLE,
         "%s scanning started",
