@@ -409,28 +409,17 @@ static void fallbackToWifi() {
 }
 
 static void configureWifiRadio() {
-  // Get max power
-  #if defined(CONFIG_ESP_PHY_MAX_WIFI_TX_POWER)
-    const int8_t wifiPower = CONFIG_ESP_PHY_MAX_WIFI_TX_POWER * 4;
-  #elif defined(CONFIG_ESP_PHY_MAX_TX_POWER)
-    const int8_t wifiPower = CONFIG_ESP_PHY_MAX_TX_POWER * 4;
-  #elif defined(CONFIG_ESP32_PHY_MAX_WIFI_TX_POWER)
-    const int8_t wifiPower = CONFIG_ESP32_PHY_MAX_WIFI_TX_POWER * 4;
-  #else
-    const int8_t wifiPower = 80;
-  #endif
-
   // Apply the existing channel policy after the WiFi driver has started.
   const wifi_country_t country = {
     "JP",
     1,
     14,
-    wifiPower,
+    CONFIG_ESP_PHY_MAX_WIFI_TX_POWER,
     WIFI_COUNTRY_POLICY_MANUAL
   };
 
   esp_wifi_set_country(&country);
-  WiFi.setTxPower(wifiPower);
+  WiFi.setTxPower(static_cast<wifi_power_t>(country.max_tx_power * 4));
   //WiFi.setSleep(USE_BLE ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
   WiFi.setSleep(WIFI_PS_NONE);
 }
