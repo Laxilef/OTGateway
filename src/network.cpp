@@ -410,6 +410,7 @@ static void fallbackToWifi() {
 
 static void configureWifiRadio() {
   // Apply the existing channel policy after the WiFi driver has started.
+  // JP allows channel 14
   const wifi_country_t country = {
     "JP",
     1,
@@ -419,7 +420,10 @@ static void configureWifiRadio() {
   };
 
   esp_wifi_set_country(&country);
-  WiFi.setTxPower(static_cast<wifi_power_t>(country.max_tx_power * 4));
+
+  constexpr auto txPower = static_cast<wifi_power_t>(CONFIG_ESP_PHY_MAX_WIFI_TX_POWER * 4);
+  WiFi.setTxPower(txPower);
+
   //WiFi.setSleep(USE_BLE ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
   WiFi.setSleep(WIFI_PS_NONE);
 }
