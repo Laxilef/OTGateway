@@ -364,6 +364,37 @@ static void pollingDallasSensors(bool newPolling = true) {
 }
 
 #if USE_BLE
+template<typename T = esp_power_level_t>
+consteval T getMaxBlePower() {
+  if constexpr (requires { T::ESP_PWR_LVL_P20; }) {
+    return T::ESP_PWR_LVL_P20;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_P18; }) {
+    return T::ESP_PWR_LVL_P18;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_P15; }) {
+    return T::ESP_PWR_LVL_P15;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_P12; }) {
+    return T::ESP_PWR_LVL_P12;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_P9; }) {
+    return T::ESP_PWR_LVL_P9;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_P6; }) {
+    return T::ESP_PWR_LVL_P6;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_P3; }) {
+    return T::ESP_PWR_LVL_P3;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_N0; }) {
+    return T::ESP_PWR_LVL_N0;
+
+  } else {
+    static_assert(false, "No supported BLE power level found");
+  }
+}
+
 bool isActiveBleScanRunning() {
   return activeScanBle.load() && NimBLEDevice::isInitialized() && ble_gap_disc_active();
 }
@@ -397,11 +428,8 @@ static void scanBleSensors() {
     if (NimBLEDevice::init(PROJECT_NAME)) {
       ESP_LOGI(L_SENSORS_BLE, "Initialized");
 
-      #ifdef ESP_PWR_LVL_P20
-      NimBLEDevice::setPower(ESP_PWR_LVL_P20);
-      #elifdef ESP_PWR_LVL_P9
-      NimBLEDevice::setPower(ESP_PWR_LVL_P9);
-      #endif
+      // Set max power
+      NimBLEDevice::setPower(getMaxBlePower());
 
     } else {
       ESP_LOGW(L_SENSORS_BLE, "Unable to initialize!");
