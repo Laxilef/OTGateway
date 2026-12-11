@@ -41,7 +41,7 @@ static std::unordered_map<uint8_t, bool> dallasPolling;
 #if USE_BLE
 static BluetoothScanCallbacks bluetoothScanCallbacks;
 static NimBLEScan* pBLEScan = nullptr;
-static bool activeScanBle = false;
+static std::atomic<bool> activeScanBle{false};
 #endif
 
 static bool isEmptyAddress(const uint8_t *addr, const uint8_t length = 8) {
@@ -364,6 +364,10 @@ static void pollingDallasSensors(bool newPolling = true) {
 }
 
 #if USE_BLE
+bool isActiveBleScanRunning() {
+  return activeScanBle.load() && NimBLEDevice::isInitialized() && ble_gap_disc_active();
+}
+
 static void scanBleSensors() {
   if (!Sensors::hasByType(Sensors::Type::BLUETOOTH, true)) {
     if (NimBLEDevice::isInitialized()) {
@@ -413,8 +417,8 @@ static void scanBleSensors() {
     #endif
     pBLEScan->setDuplicateFilter(false);
     pBLEScan->setMaxResults(0);
-    pBLEScan->setInterval(7500);
-    pBLEScan->setWindow(7500);
+    pBLEScan->setInterval(10240);
+    pBLEScan->setWindow(10240);
 
     ESP_LOGI(L_SENSORS_BLE, "Scanning initialized");
   }
@@ -438,17 +442,20 @@ static void scanBleSensors() {
     activeScanBle = !activeScanBle;
     pBLEScan->setActiveScan(activeScanBle);
 
+    const bool useWhitelist = bluetoothScanCallbacks.updateWhitelist();
+    pBLEScan->setFilterPolicy(useWhitelist ? BLE_HCI_SCAN_FILT_USE_WL : BLE_HCI_SCAN_FILT_NO_WL);
+
     #if MYNEWT_VAL(BLE_EXT_ADV)
-    constexpr uint32_t scanDuration = 45000; // window (7500) x 3 channels x 2 PHY
+    constexpr uint32_t scanDuration = 61440; // 10240 ms x 3 channels x 2 PHY
     #else
-    constexpr uint32_t scanDuration = 22500; // window (7500) x 3 channels
+    constexpr uint32_t scanDuration = 30720; // 10240 ms x 3 channels
     #endif
 
     if (pBLEScan->start(scanDuration, false, false)) {
       ESP_LOGI(
         L_SENSORS_BLE,
-        "%s scanning started",
-        activeScanBle ? "Active" : "Passive"
+        "%s scanning started, whitelist: %d",
+        activeScanBle ? "Active" : "Passive", useWhitelist
       );
 
     } else {

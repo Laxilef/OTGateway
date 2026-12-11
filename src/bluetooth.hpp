@@ -1,6 +1,7 @@
 #pragma once
 
 #include <NimBLEAdvertisedDevice.h>
+#include <NimBLEDevice.h>
 #include <NimBLEScan.h>
 #include <esp_log.h>
 #include <optional>
@@ -10,6 +11,42 @@
 
 class BluetoothScanCallbacks : public NimBLEScanCallbacks {
 public:
+  bool updateWhitelist() {
+    #if MYNEWT_VAL(BLE_WHITELIST)
+    // Clearing the whitelist
+    while (NimBLEDevice::getWhiteListCount() > 0) {
+      if (!NimBLEDevice::whiteListRemove(NimBLEDevice::getWhiteListAddress(0))) {
+        return false;
+      }
+    }
+
+    // Filling the whitelist
+    for (uint8_t sensorId = 0; sensorId < Sensors::getMaxSensors(); sensorId++) {
+      const auto sSettings = Sensors::getSettings(sensorId);
+      if (!sSettings) {
+        continue;
+      }
+
+      if (!sSettings->enabled || sSettings->type != Sensors::Type::BLUETOOTH || sSettings->purpose == Sensors::Purpose::NOT_CONFIGURED) {
+        continue;
+      }
+
+      const NimBLEAddress sensorAddress(sSettings->address, BLE_ADDR_PUBLIC);
+      if (sensorAddress.isNull()) {
+        continue;
+      }
+
+      if (!NimBLEDevice::whiteListAdd(sensorAddress)) {
+        return false;
+      }
+    }
+
+    return NimBLEDevice::getWhiteListCount() > 0;
+    #else
+    return false;
+    #endif
+  }
+
   void onDiscovered(const NimBLEAdvertisedDevice* device) override {
     auto& deviceAddress = device->getAddress();
 
@@ -21,6 +58,7 @@ public:
       if (!sSensor) {
         continue;
       }
+
       if (!sSensor->enabled || sSensor->type != Sensors::Type::BLUETOOTH || sSensor->purpose == Sensors::Purpose::NOT_CONFIGURED) {
         continue;
       }

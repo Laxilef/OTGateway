@@ -1150,6 +1150,13 @@ static Task reconnectTask("Reconnect network", Task::Type::ONCE, [](void*) {
 });
 
 static Task networkTask("Network", [](void*) {
+  #if USE_BLE
+  const auto sleepMode = isActiveBleScanRunning() ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE;
+  if (WiFi.getSleep() != sleepMode) {
+    WiFi.setSleep(sleepMode);
+  }
+  #endif
+
   // Delay explicit reconnects so the HTTP handler can finish its response.
   if (reconnectRequested.exchange(false)) {
     reconnectTask.resume(5000);
