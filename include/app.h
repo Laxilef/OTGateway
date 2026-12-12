@@ -94,9 +94,6 @@ void initLeds();
 
 // Sensors
 void initSensors();
-#if USE_BLE
-bool isActiveBleScanRunning();
-#endif
 
 // OpenTherm
 extern Task writeRoomTemperatureTask;

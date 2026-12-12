@@ -41,7 +41,7 @@ static std::unordered_map<uint8_t, bool> dallasPolling;
 #if USE_BLE
 static BluetoothScanCallbacks bluetoothScanCallbacks;
 static NimBLEScan* pBLEScan = nullptr;
-static std::atomic<bool> activeScanBle{false};
+static bool activeScanBle = false;
 #endif
 
 static bool isEmptyAddress(const uint8_t *addr, const uint8_t length = 8) {
@@ -393,10 +393,6 @@ consteval T getMaxBlePower() {
   } else {
     static_assert(false, "No supported BLE power level found");
   }
-}
-
-bool isActiveBleScanRunning() {
-  return activeScanBle.load() && NimBLEDevice::isInitialized() && ble_gap_disc_active();
 }
 
 static void scanBleSensors() {

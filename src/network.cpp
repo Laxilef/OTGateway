@@ -423,8 +423,6 @@ static void configureWifiRadio() {
 
   constexpr auto txPower = static_cast<wifi_power_t>(CONFIG_ESP_PHY_MAX_WIFI_TX_POWER * 4);
   WiFi.setTxPower(txPower);
-
-  //WiFi.setSleep(USE_BLE ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
   WiFi.setSleep(WIFI_PS_NONE);
 }
 
@@ -1156,9 +1154,19 @@ static Task reconnectTask("Reconnect network", Task::Type::ONCE, [](void*) {
 
 static Task networkTask("Network", [](void*) {
   #if USE_BLE
-  const auto sleepMode = isActiveBleScanRunning() ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE;
-  if (WiFi.getSleep() != sleepMode) {
-    WiFi.setSleep(sleepMode);
+  // Coex WiFi with BT
+  if (isNetworkInterfaceStarted(NetworkMode::AP)) {
+    if (WiFi.getSleep() == WIFI_PS_MIN_MODEM) {
+      WiFi.setSleep(WIFI_PS_NONE);
+    }
+    
+  } else if (isNetworkInterfaceStarted(NetworkMode::STA)) {
+    if (WiFi.getSleep() == WIFI_PS_NONE && Sensors::hasByType(Sensors::Type::BLUETOOTH, true)) {
+      WiFi.setSleep(WIFI_PS_MIN_MODEM);
+
+    } else if (WiFi.getSleep() == WIFI_PS_MIN_MODEM && !Sensors::hasByType(Sensors::Type::BLUETOOTH, true)) {
+      WiFi.setSleep(WIFI_PS_NONE);
+    }
   }
   #endif
 
