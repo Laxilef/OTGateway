@@ -1159,7 +1159,7 @@ static Task networkTask("Network", [](void*) {
     if (WiFi.getSleep() == WIFI_PS_MIN_MODEM) {
       WiFi.setSleep(WIFI_PS_NONE);
     }
-    
+
   } else if (isNetworkInterfaceStarted(NetworkMode::STA)) {
     if (WiFi.getSleep() == WIFI_PS_NONE && Sensors::hasByType(Sensors::Type::BLUETOOTH, true)) {
       WiFi.setSleep(WIFI_PS_MIN_MODEM);
