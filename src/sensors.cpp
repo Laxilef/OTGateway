@@ -5,6 +5,7 @@
 #include <DallasTemperature.h>
 #include <esp32DHT.h>
 #include <esp_system.h>
+#include <esp_random.h>
 #include <math.h>
 #include <string.h>
 
@@ -441,8 +442,6 @@ static void scanBleSensors() {
     #endif
     pBLEScan->setDuplicateFilter(false);
     pBLEScan->setMaxResults(0);
-    pBLEScan->setInterval(10240);
-    pBLEScan->setWindow(10240);
 
     ESP_LOGI(L_SENSORS_BLE, "Scanning initialized");
   }
@@ -464,22 +463,33 @@ static void scanBleSensors() {
 
   if (!pBLEScan->isScanning()) {
     activeScanBle = !activeScanBle;
-    pBLEScan->setActiveScan(activeScanBle);
 
-    const bool useWhitelist = bluetoothScanCallbacks.updateWhitelist();
-    pBLEScan->setFilterPolicy(useWhitelist ? BLE_HCI_SCAN_FILT_USE_WL : BLE_HCI_SCAN_FILT_NO_WL);
+    constexpr uint16_t minScanInterval = 5120;
+    constexpr uint16_t maxScanInterval = 10240;
+    constexpr uint16_t scanIntervalStep = 5;
+
+    const uint16_t scanInterval = minScanInterval + (esp_random() % (
+        (maxScanInterval - minScanInterval) / scanIntervalStep + 1
+      )) * scanIntervalStep;
 
     #if MYNEWT_VAL(BLE_EXT_ADV)
-    constexpr uint32_t scanDuration = 61440; // 10240 ms x 3 channels x 2 PHY
+    const uint32_t scanDuration = scanInterval * 3UL * 2; // scanInterval x 3 channels x 2 PHY
     #else
-    constexpr uint32_t scanDuration = 30720; // 10240 ms x 3 channels
+    const uint32_t scanDuration = scanInterval * 3UL; // scanInterval x 3 channels
     #endif
+
+    pBLEScan->setActiveScan(activeScanBle);
+    pBLEScan->setInterval(scanInterval);
+    pBLEScan->setWindow(scanInterval);
+
+    //const bool useWhitelist = bluetoothScanCallbacks.updateWhitelist();
+    //pBLEScan->setFilterPolicy(useWhitelist ? BLE_HCI_SCAN_FILT_USE_WL : BLE_HCI_SCAN_FILT_NO_WL);
 
     if (pBLEScan->start(scanDuration, false, false)) {
       ESP_LOGI(
         L_SENSORS_BLE,
-        "%s scanning started, whitelist: %d",
-        activeScanBle ? "Active" : "Passive", useWhitelist
+        "%s scanning started, window/interval: %hu ms, duration: %lu ms",
+        activeScanBle ? "Active" : "Passive", scanInterval, scanDuration
       );
 
     } else {
