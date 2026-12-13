@@ -1466,7 +1466,7 @@ static void connect() {
       #endif
       config.session.last_will.qos = 1;
       config.session.disable_clean_session = false;
-      config.network.timeout_ms = 3000;
+      config.network.timeout_ms = MQTT_CONNECT_TIMEOUT;
       config.network.reconnect_timeout_ms = MQTT_RECONNECT_INTERVAL;
       config.buffer.size = 512;
       config.buffer.out_size = 512;
