@@ -510,6 +510,7 @@
         }
       },
       "mqtt": {
+        "secured": "安全连接（TLS）",
         "haDiscovery": "HomeAssistant 自动发现",
         "haDiscoveryPrefix": "HomeAssistant 自动发现前缀",
         "server": "服务器地址",

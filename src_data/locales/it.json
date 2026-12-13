@@ -510,6 +510,7 @@
         }
       },
       "mqtt": {
+        "secured": "Connessione sicura (TLS)",
         "haDiscovery": "HomeAssistant Discovery",
         "haDiscoveryPrefix": "Prefisso discovery di HomeAssistant",
         "server": "Server",
