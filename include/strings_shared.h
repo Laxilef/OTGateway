@@ -194,6 +194,7 @@ inline const char S_RSSI[]                                 = "rssi";
 inline const char S_RST[]                                  = "rst";
 inline const char S_RX_LED_GPIO[]                          = "rx_led_gpio";
 inline const char S_SDK[]                                  = "sdk";
+inline const char S_SECURED[]                              = "secured";
 inline const char S_SENSORS[]                              = "sensors";
 inline const char S_SERIAL[]                               = "serial";
 inline const char S_SERVER[]                               = "server";

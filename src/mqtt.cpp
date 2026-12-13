@@ -1461,9 +1461,12 @@ static void connect() {
     mqttClient = std::make_unique<MQTT>();
     mqttClient->setAsync(true);
     mqttClient->setConfigHook([](esp_mqtt_client_config_t& config) {
+      #if MQTT_SSL_SUPPORTED
+        config.broker.verification.skip_cert_common_name_check = false;
+      #endif
       config.session.last_will.qos = 1;
       config.session.disable_clean_session = false;
-      config.network.timeout_ms = 3000;
+      config.network.timeout_ms = MQTT_CONNECT_TIMEOUT;
       config.network.reconnect_timeout_ms = MQTT_RECONNECT_INTERVAL;
       config.buffer.size = 512;
       config.buffer.out_size = 512;
@@ -1527,16 +1530,35 @@ static void connect() {
     haDiscovery->setBaseTopic(mqttPrefix);
   }
 
-  // Start the connection after configuring discovery and subscriptions.
-  mqttClient->begin({
+  // Make config
+  MQTT::Config config{
     .server = settings.mqtt.server,
     .port = settings.mqtt.port,
-    .keepAlive = static_cast<uint16_t>(settings.mqtt.interval * 10u),
+    .keepAlive = MQTT_KEEPALIVE_INTERVAL,
     .username = settings.mqtt.user,
     .password = settings.mqtt.password,
     .clientId = settings.mqtt.prefix,
     .willTopic = mqttTopic("status"),
-  });
+  };
+
+  #if MQTT_SSL_SUPPORTED
+    if (settings.mqtt.secured) {
+      // ESP-IDF embeds Mozilla's root certificates from cacrt_all.pem in flash.
+      // Required:
+      //   CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+      //   CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
+      //   CONFIG_MQTT_TRANSPORT_SSL=y
+      extern const uint8_t crtBundleStart[] asm("_binary_x509_crt_bundle_start");
+      extern const uint8_t crtBundleEnd[] asm("_binary_x509_crt_bundle_end");
+
+      config.secured = true;
+      config.certBundle = crtBundleStart;
+      config.certBundleSize = static_cast<size_t>(crtBundleEnd - crtBundleStart);
+    }
+  #endif
+
+  // Start the connection
+  mqttClient->begin(std::move(config));
 }
 
 Task mqttConfigureTask("Configure MQTT", Task::Type::ONCE, [](void*) {

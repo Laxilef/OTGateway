@@ -510,6 +510,7 @@
         }
       },
       "mqtt": {
+        "secured": "Защищённое соединение (TLS)",
         "haDiscovery": "HomeAssistant Discovery",
         "haDiscoveryPrefix": "HomeAssistant Discovery префикс",
         "server": "Адрес сервера",

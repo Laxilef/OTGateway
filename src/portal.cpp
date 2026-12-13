@@ -605,6 +605,7 @@ static void restApi() {
       const auto previousMqtt = settings.mqtt;
       result = fromJson(requestDoc, settings.mqtt);
       mqttChanged = previousMqtt.enabled != settings.mqtt.enabled ||
+                    previousMqtt.secured != settings.mqtt.secured ||
                     previousMqtt.port != settings.mqtt.port ||
                     previousMqtt.interval != settings.mqtt.interval ||
                     strcmp(previousMqtt.server, settings.mqtt.server) != 0 ||
