@@ -200,7 +200,7 @@ static Task writeMasterProtocolTask("Write master protocol", Task::Type::ONCE, [
 
   } else {
     ESP_LOGI(L_OT, "Set master OT version to %.2f", request.get());
-  }  
+  }
 });
 
 static Task readSlaveConfigTask("Read slave config", Task::Type::ONCE, [](void*) {
