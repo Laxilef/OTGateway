@@ -16,8 +16,6 @@ static const unsigned short roomSetpointWriteInterval = 60000u;
 static const unsigned short dhwSetpointWriteInterval = 60000u;
 static const unsigned short ch2SetpointWriteInterval = 60000u;
 static const unsigned int initializingInterval = 1800000u;
-static const char responseMismatchMessage[] = "Response mismatch: expected %04x, received %04x";
-static const char unrepresentableTemperatureLimitsMessage[] = "Received temperature limits cannot be represented in system units";
 
 static ESP32OT::ESP32OT slave;
 static unsigned long busConfiguredTime = 0;
@@ -143,7 +141,7 @@ static Task readSlaveVersionTask("Read slave version", Task::Type::ONCE, [](void
   );
 
   if (!response.isSuccess()) {
-    ESP_LOGW(L_OT, "Failed receive slave version");
+    ESP_LOGW(L_OT, "Failed receive slave app version");
     return;
   }
 
@@ -151,7 +149,7 @@ static Task readSlaveVersionTask("Read slave version", Task::Type::ONCE, [](void
   vars.slave.type = response.getProductType();
 
   ESP_LOGI(
-    L_OT, "Received slave app version: %u, type: %u",
+    L_OT, "Received slave app version: %hhu, type: %hhu",
     vars.slave.appVersion, vars.slave.type
   );
 });
@@ -187,7 +185,7 @@ static Task readSlaveProtocolTask("Read slave protocol", Task::Type::ONCE, [](vo
 
   vars.slave.protocolVersion = response.get();
 
-  ESP_LOGI(L_OT, "Received slave OT version: %f", vars.slave.protocolVersion);
+  ESP_LOGI(L_OT, "Received slave OT version: %.2f", vars.slave.protocolVersion);
 });
 
 static Task writeMasterProtocolTask("Write master protocol", Task::Type::ONCE, [](void*) {
@@ -198,11 +196,11 @@ static Task writeMasterProtocolTask("Write master protocol", Task::Type::ONCE, [
   const auto response = slave.sendRequest(request);
 
   if (!response.isSuccess() || response.getData() != request.getData()) {
-    ESP_LOGW(L_OT, "Failed set master OT version");
-    return;
-  }
+    ESP_LOGW(L_OT, "Failed set master OT version to %.2f (response: %.2f)", request.get(), response.get());
 
-  ESP_LOGI(L_OT, "Set master OT version: %f", vars.master.protocolVersion);
+  } else {
+    ESP_LOGI(L_OT, "Set master OT version to %.2f", request.get());
+  }  
 });
 
 static Task readSlaveConfigTask("Read slave config", Task::Type::ONCE, [](void*) {
@@ -217,7 +215,7 @@ static Task readSlaveConfigTask("Read slave config", Task::Type::ONCE, [](void*)
   vars.slave.flags = response.getHighByte();
 
   ESP_LOGI(
-    L_OT, "Received slave member id: %u, flags: %u",
+    L_OT, "Received slave config, member id: %hhu, flags: %hhu",
     vars.slave.memberId, vars.slave.flags
   );
 });
@@ -227,20 +225,22 @@ static Task writeMasterConfigTask("Write master config", Task::Type::ONCE, [](vo
   const uint8_t flags = vars.master.flags;
   const uint8_t memberId = id > 0 ? id : vars.slave.memberId;
   const uint8_t configFlags = flags > 0 ? flags : vars.slave.flags;
-  const ESP32OT::Messages::MasterConfig request(configFlags, memberId);
-  if (request.getData()) {
-    const auto response = slave.sendRequest(request);
 
-    if (!response.isSuccess() || response.getData() != request.getData()) {
-      ESP_LOGW(L_OT, "Failed set master config");
-      return;
-    }
+  const ESP32OT::Messages::MasterConfig request(configFlags, memberId);
+  if (!request.getData()) {
+    return;
   }
 
-  ESP_LOGI(
-    L_OT, "Set master member id: %u, flags: %u",
-    vars.master.memberId, vars.master.flags
-  );
+  const auto response = slave.sendRequest(request);
+  if (!response.isSuccess() || response.getData() != request.getData()) {
+    ESP_LOGW(L_OT, "Failed set master config");
+
+  } else {
+    ESP_LOGI(
+      L_OT, "Set master config, member id: %hhu, flags: %hhu",
+      memberId, configFlags
+    );
+  }
 });
 
 // Keep initialization scheduled until completion; ONCE pauses before its callback.
@@ -552,8 +552,7 @@ static Task readStatusTask("Read boiler status", [](void*) {
   const bool validStatus = response.isSuccess();
   if (!validStatus) {
     ESP_LOGW(
-      L_OT,
-      "Failed receive boiler status: %s",
+      L_OT, "Failed receive boiler status: %s",
       ESP32OT::Protocol::Frame::statusToString(response.getStatus())
     );
 
@@ -645,15 +644,12 @@ static Task writeHeatingSetpointTask("Write heating setpoint", [](void*) {
     const auto response = slave.sendRequest(request);
 
     if (response.isSuccess() && response.getData() == request.getData()) {
-      ESP_LOGI(
-        L_OT_HEATING, "Set max heating temp: %.2f",
-        targetTemp
-      );
+      ESP_LOGI(L_OT_HEATING, "Set max temp to %.2f", request.get());
 
     } else {
       ESP_LOGW(
-        L_OT_HEATING, "Failed set max heating temp: %.2f",
-        targetTemp
+        L_OT_HEATING, "Failed set max temp to %.2f (response: %.2f)",
+        request.get(), response.get()
       );
     }
   }
@@ -665,27 +661,23 @@ static Task writeHeatingSetpointTask("Write heating setpoint", [](void*) {
   );
   const auto response = slave.sendRequest(request);
 
-  if (!response.isSuccess()) {
-    ESP_LOGW(L_OT_HEATING, "Failed set target temp");
-    return;
-  }
-
-  vars.slave.heating.targetTemp = response.get();
-
-  if (response.getData() != request.getData()) {
+  if (!response.isSuccess() || response.getData() != request.getData()) {
     ESP_LOGW(
-      L_OT_HEATING, responseMismatchMessage,
-      request.getData(), response.getData()
+      L_OT_HEATING, "Failed set target temp to %.2f (response: %.2f)",
+      request.get(), response.get()
     );
-    return;
+
+    // Update even if the acknowledged value differs.
+    if (response.isSuccess()) {
+      vars.slave.heating.targetTemp = response.get();
+    }
+
+  } else {
+    vars.slave.heating.targetTemp = response.get();
+    heatingSetpointWriteTime = millis();
+
+    ESP_LOGI(L_OT_HEATING, "Set target temp to %.2f", vars.slave.heating.targetTemp);
   }
-
-  heatingSetpointWriteTime = millis();
-
-  ESP_LOGI(
-    L_OT_HEATING, "Set target temp: %.2f (response: %.2f)",
-    targetTemp, vars.slave.heating.targetTemp
-  );
 });
 
 static Task writeDhwSetpointTask("Write DHW setpoint", [](void*) {
@@ -699,27 +691,23 @@ static Task writeDhwSetpointTask("Write DHW setpoint", [](void*) {
   );
   const auto response = slave.sendRequest(request);
 
-  if (!response.isSuccess()) {
-    ESP_LOGW(L_OT_DHW, "Failed set temp");
-    return;
-  }
-
-  vars.slave.dhw.targetTemp = response.get();
-
-  if (response.getData() != request.getData()) {
+  if (!response.isSuccess() || response.getData() != request.getData()) {
     ESP_LOGW(
-      L_OT_DHW, responseMismatchMessage,
-      request.getData(), response.getData()
+      L_OT_DHW, "Failed set target temp to %.2f (response: %.2f)",
+      request.get(), response.get()
     );
-    return;
+
+    // Update even if the acknowledged value differs.
+    if (response.isSuccess()) {
+      vars.slave.dhw.targetTemp = response.get();
+    }
+
+  } else {
+    vars.slave.dhw.targetTemp = response.get();
+    dhwSetpointWriteTime = millis();
+
+    ESP_LOGI(L_OT_DHW, "Set target temp to %.2f", vars.slave.dhw.targetTemp);
   }
-
-  dhwSetpointWriteTime = millis();
-
-  ESP_LOGI(
-    L_OT_DHW, "Set temp: %.2f (response: %.2f)",
-    targetTemp, vars.slave.dhw.targetTemp
-  );
 });
 
 static Task writeCh2SetpointTask("Write CH2 setpoint", [](void*) {
@@ -733,27 +721,23 @@ static Task writeCh2SetpointTask("Write CH2 setpoint", [](void*) {
   );
   const auto response = slave.sendRequest(request);
 
-  if (!response.isSuccess()) {
-    ESP_LOGW(L_OT_CH2, "Failed set temp");
-    return;
-  }
-
-  vars.slave.ch2.targetTemp = response.get();
-
-  if (response.getData() != request.getData()) {
+  if (!response.isSuccess() || response.getData() != request.getData()) {
     ESP_LOGW(
-      L_OT_CH2, responseMismatchMessage,
-      request.getData(), response.getData()
+      L_OT_CH2, "Failed set target temp to %.2f (response: %.2f)",
+      request.get(), response.get()
     );
-    return;
+
+    // Update even if the acknowledged value differs.
+    if (response.isSuccess()) {
+      vars.slave.ch2.targetTemp = response.get();
+    }
+
+  } else {
+    vars.slave.ch2.targetTemp = response.get();
+    ch2SetpointWriteTime = millis();
+
+    ESP_LOGI(L_OT_CH2, "Set target temp to %.2f", vars.slave.ch2.targetTemp);
   }
-
-  ch2SetpointWriteTime = millis();
-
-  ESP_LOGI(
-    L_OT_CH2, "Set temp: %.2f (response: %.2f)",
-    targetTemp, vars.slave.ch2.targetTemp
-  );
 });
 
 static Task writeRoomSetpointTask("Write room setpoint", [](void*) {
@@ -767,27 +751,23 @@ static Task writeRoomSetpointTask("Write room setpoint", [](void*) {
   );
   const auto response = slave.sendRequest(request);
 
-  if (!response.isSuccess()) {
-    ESP_LOGW(L_OT_HEATING, "Failed set target indoor temp");
-    return;
-  }
-
-  vars.slave.heating.roomTargetTemp = response.get();
-
-  if (response.getData() != request.getData()) {
+  if (!response.isSuccess() || response.getData() != request.getData()) {
     ESP_LOGW(
-      L_OT_HEATING, responseMismatchMessage,
-      request.getData(), response.getData()
+      L_OT_HEATING, "Failed set target indoor temp to %.2f (response: %.2f)",
+      request.get(), response.get()
     );
-    return;
+
+    // Update even if the acknowledged value differs.
+    if (response.isSuccess()) {
+      vars.slave.heating.roomTargetTemp = response.get();
+    }
+
+  } else {
+    vars.slave.heating.roomTargetTemp = response.get();
+    roomSetpointWriteTime = millis();
+
+    ESP_LOGI(L_OT_HEATING, "Set target indoor temp to %.2f", vars.slave.heating.roomTargetTemp);
   }
-
-  roomSetpointWriteTime = millis();
-
-  ESP_LOGI(
-    L_OT_HEATING, "Set target indoor temp: %.2f (response: %.2f)",
-    targetTemp, vars.slave.heating.roomTargetTemp
-  );
 });
 
 static Task writeRoomSetpointCh2Task("Write CH2 room setpoint", [](void*) {
@@ -801,27 +781,23 @@ static Task writeRoomSetpointCh2Task("Write CH2 room setpoint", [](void*) {
   );
   const auto response = slave.sendRequest(request);
 
-  if (!response.isSuccess()) {
-    ESP_LOGW(L_OT_HEATING, "Failed set target CH2 indoor temp");
-    return;
-  }
-
-  vars.slave.ch2.roomTargetTemp = response.get();
-
-  if (response.getData() != request.getData()) {
+  if (!response.isSuccess() || response.getData() != request.getData()) {
     ESP_LOGW(
-      L_OT_HEATING, responseMismatchMessage,
-      request.getData(), response.getData()
+      L_OT_CH2, "Failed set target indoor temp to %.2f (response: %.2f)",
+      request.get(), response.get()
     );
-    return;
+
+    // Update even if the acknowledged value differs.
+    if (response.isSuccess()) {
+      vars.slave.ch2.roomTargetTemp = response.get();
+    }
+
+  } else {
+    vars.slave.ch2.roomTargetTemp = response.get();
+    ch2RoomSetpointWriteTime = millis();
+
+    ESP_LOGI(L_OT_CH2, "Set target indoor temp to %.2f", vars.slave.ch2.roomTargetTemp);
   }
-
-  ch2RoomSetpointWriteTime = millis();
-
-  ESP_LOGI(
-    L_OT_HEATING, "Set target CH2 indoor temp: %.2f (response: %.2f)",
-    targetTemp, vars.slave.ch2.roomTargetTemp
-  );
 });
 
 static Task writeMaxModulationTask("Write maximum modulation", [](void*) {
@@ -849,28 +825,22 @@ static Task writeMaxModulationTask("Write maximum modulation", [](void*) {
   const ESP32OT::Messages::Float request(ESP32OT::MessageID::MaxRelModLevelSetting, maxModulation);
   const auto response = slave.sendRequest(request);
 
-  if (!response.isSuccess()) {
+  if (!response.isSuccess() || response.getData() != request.getData()) {
     ESP_LOGW(
-      L_OT, "Failed set max modulation: %hhu%% (response: %hhu%%)",
-      maxModulation, vars.slave.modulation.max
+      L_OT, "Failed set max modulation to %.2f%% (response: %.2f%%)",
+      request.get(), response.get()
     );
-    return;
+
+    // Update even if the acknowledged value differs.
+    if (response.isSuccess()) {
+      vars.slave.modulation.max = response.get();
+    }
+
+  } else {
+    vars.slave.modulation.max = response.get();
+
+    ESP_LOGI(L_OT, "Set max modulation to %.2f%%", response.get());
   }
-
-  vars.slave.modulation.max = response.get();
-
-  if (response.getData() != request.getData()) {
-    ESP_LOGW(
-      L_OT, responseMismatchMessage,
-      request.getData(), response.getData()
-    );
-    return;
-  }
-
-  ESP_LOGI(
-    L_OT, "Set max modulation: %hhu%% (response: %hhu%%)",
-    maxModulation, vars.slave.modulation.max
-  );
 });
 
 static Task writeCoolingSetpointTask("Write cooling setpoint", [](void*) {
@@ -881,28 +851,22 @@ static Task writeCoolingSetpointTask("Write cooling setpoint", [](void*) {
   );
   const auto response = slave.sendRequest(request);
 
-  if (!response.isSuccess()) {
+  if (!response.isSuccess() || response.getData() != request.getData()) {
     ESP_LOGW(
-      L_OT, "Failed set cooling setpoint: %hhu%% (response: %hhu%%)",
-      settings.heating.maxModulation, vars.slave.cooling.setpoint
+      L_OT, "Failed set cooling setpoint to %.2f%% (response: %.2f%%)",
+      request.get(), response.get()
     );
-    return;
+
+    // Update even if the acknowledged value differs.
+    if (response.isSuccess()) {
+      vars.slave.cooling.setpoint = response.get();
+    }
+
+  } else {
+    vars.slave.cooling.setpoint = response.get();
+
+    ESP_LOGI(L_OT, "Set cooling setpoint to %.2f%%", response.get());
   }
-
-  vars.slave.cooling.setpoint = response.get();
-
-  if (response.getData() != request.getData()) {
-    ESP_LOGW(
-      L_OT, responseMismatchMessage,
-      request.getData(), response.getData()
-    );
-    return;
-  }
-
-  ESP_LOGI(
-    L_OT, "Set cooling setpoint: %hhu%% (response: %hhu%%)",
-    settings.heating.maxModulation, vars.slave.cooling.setpoint
-  );
 });
 
 // Fault reset action
@@ -940,25 +904,22 @@ Task writeRoomTemperatureTask("Write room temperature", [](void*) {
   );
   const auto response = slave.sendRequest(request);
 
-  if (!response.isSuccess()) {
-    ESP_LOGW(L_OT_HEATING, "Failed set current indoor temp");
-    return;
-  }
-
-  vars.slave.heating.indoorTemp = response.get();
-
-  if (response.getData() != request.getData()) {
+  if (!response.isSuccess() || response.getData() != request.getData()) {
     ESP_LOGW(
-      L_OT_HEATING, responseMismatchMessage,
-      request.getData(), response.getData()
+      L_OT_HEATING, "Failed set current indoor temp to %.2f (response: %.2f)",
+      request.get(), response.get()
     );
-    return;
-  }
 
-  ESP_LOGI(
-    L_OT_HEATING, "Set current indoor temp: %.2f (response: %.2f)",
-    indoorTemp, vars.slave.heating.indoorTemp
-  );
+    // Update even if the acknowledged value differs.
+    if (response.isSuccess()) {
+      vars.slave.heating.indoorTemp = response.get();
+    }
+
+  } else {
+    vars.slave.heating.indoorTemp = response.get();
+
+    ESP_LOGI(L_OT_HEATING, "Set current indoor temp to %.2f", vars.slave.heating.indoorTemp);
+  }
 });
 
 Task writeRoomTemperatureCh2Task("Write CH2 room temperature", [](void*) {
@@ -971,25 +932,22 @@ Task writeRoomTemperatureCh2Task("Write CH2 room temperature", [](void*) {
   );
   const auto response = slave.sendRequest(request);
 
-  if (!response.isSuccess()) {
-    ESP_LOGW(L_OT_HEATING, "Failed set current CH2 indoor temp");
-    return;
-  }
-
-  vars.slave.ch2.indoorTemp = response.get();
-
-  if (response.getData() != request.getData()) {
+  if (!response.isSuccess() || response.getData() != request.getData()) {
     ESP_LOGW(
-      L_OT_HEATING, responseMismatchMessage,
-      request.getData(), response.getData()
+      L_OT_CH2, "Failed set current indoor temp to %.2f (response: %.2f)",
+      request.get(), response.get()
     );
-    return;
-  }
 
-  ESP_LOGI(
-    L_OT_HEATING, "Set current CH2 indoor temp: %.2f (response: %.2f)",
-    indoorTemp, vars.slave.ch2.indoorTemp
-  );
+    // Update even if the acknowledged value differs.
+    if (response.isSuccess()) {
+      vars.slave.ch2.indoorTemp = response.get();
+    }
+
+  } else {
+    vars.slave.ch2.indoorTemp = response.get();
+
+    ESP_LOGI(L_OT_CH2, "Set current indoor temp to %.2f", vars.slave.ch2.indoorTemp);
+  }
 });
 
 static Task readModulationTask("Read modulation", [](void*) {
@@ -1069,10 +1027,7 @@ static Task readDhwTemperatureTask("Read DHW temperature", [](void*) {
 
   vars.slave.dhw.currentTemp = value;
 
-  ESP_LOGI(
-    L_OT_DHW, "Received temp: %.2f",
-    vars.slave.dhw.currentTemp
-  );
+  ESP_LOGI(L_OT_DHW, "Received temp: %.2f", vars.slave.dhw.currentTemp);
 
   Sensors::setValueByType(
     Sensors::Type::OT_DHW_TEMP,
@@ -1093,10 +1048,7 @@ static Task readDhwTemperature2Task("Read DHW temperature 2", [](void*) {
 
   vars.slave.dhw.currentTemp2 = value;
 
-  ESP_LOGI(
-    L_OT_DHW, "Received temp 2: %.2f",
-    vars.slave.dhw.currentTemp2
-  );
+  ESP_LOGI(L_OT_DHW, "Received temp 2: %.2f", vars.slave.dhw.currentTemp2);
 
   Sensors::setValueByType(
     Sensors::Type::OT_DHW_TEMP2,
@@ -1123,10 +1075,7 @@ static Task readDhwFlowTask("Read DHW flow", [](void*) {
 
   vars.slave.dhw.flowRate = value;
 
-  ESP_LOGI(
-    L_OT_DHW, "Received flow rate: %.2f",
-    vars.slave.dhw.flowRate
-  );
+  ESP_LOGI(L_OT_DHW, "Received flow rate: %.2f", response.get());
 
   Sensors::setValueByType(
     Sensors::Type::OT_DHW_FLOW_RATE,
@@ -1147,10 +1096,7 @@ static Task readHeatingTemperatureTask("Read heating temperature", [](void*) {
 
   vars.slave.heating.currentTemp = value;
 
-  ESP_LOGI(
-    L_OT_HEATING, "Received temp: %.2f",
-    vars.slave.heating.currentTemp
-  );
+  ESP_LOGI(L_OT_HEATING, "Received temp: %.2f", vars.slave.heating.currentTemp);
 
   Sensors::setValueByType(
     Sensors::Type::OT_HEATING_TEMP,
@@ -1170,10 +1116,7 @@ static Task readHeatingReturnTemperatureTask("Read return temperature", [](void*
 
   vars.slave.heating.returnTemp = response.get();
 
-  ESP_LOGI(
-    L_OT_HEATING, "Received return temp: %.2f",
-    vars.slave.heating.returnTemp
-  );
+  ESP_LOGI(L_OT_HEATING, "Received return temp: %.2f", vars.slave.heating.returnTemp);
 
   Sensors::setValueByType(
     Sensors::Type::OT_HEATING_RETURN_TEMP,
@@ -1193,10 +1136,7 @@ static Task readCh2TemperatureTask("Read CH2 temperature", [](void*) {
 
   vars.slave.ch2.currentTemp = response.get();
 
-  ESP_LOGI(
-    L_OT_CH2, "Received temp: %.2f",
-    vars.slave.ch2.currentTemp
-  );
+  ESP_LOGI(L_OT_CH2, "Received temp: %.2f", vars.slave.ch2.currentTemp);
 
   Sensors::setValueByType(
     Sensors::Type::OT_CH2_TEMP,
@@ -1217,10 +1157,7 @@ static Task readExhaustTemperatureTask("Read exhaust temperature", [](void*) {
 
   vars.slave.exhaust.temp = value;
 
-  ESP_LOGI(
-    L_OT, "Received exhaust temp: %.2f",
-    vars.slave.exhaust.temp
-  );
+  ESP_LOGI(L_OT, "Received exhaust temp: %.2f", vars.slave.exhaust.temp);
 
   Sensors::setValueByType(
     Sensors::Type::OT_EXHAUST_TEMP,
@@ -1241,10 +1178,7 @@ static Task readHeatExchangerTemperatureTask("Read heat exchanger temperature", 
 
   vars.slave.heatExchangerTemp = value;
 
-  ESP_LOGI(
-    L_OT, "Received heat exchanger temp: %.2f",
-    vars.slave.heatExchangerTemp
-  );
+  ESP_LOGI(L_OT, "Received heat exchanger temp: %.2f", vars.slave.heatExchangerTemp);
 
   Sensors::setValueByType(
     Sensors::Type::OT_HEAT_EXCHANGER_TEMP,
@@ -1264,10 +1198,7 @@ static Task readOutdoorTemperatureTask("Read outdoor temperature", [](void*) {
 
   vars.slave.heating.outdoorTemp = response.get();
 
-  ESP_LOGI(
-    L_OT, "Received outdoor temp: %.2f",
-    vars.slave.heating.outdoorTemp
-  );
+  ESP_LOGI(L_OT, "Received outdoor temp: %.2f", vars.slave.heating.outdoorTemp);
 
   Sensors::setValueByType(
     Sensors::Type::OT_OUTDOOR_TEMP,
@@ -1287,10 +1218,7 @@ static Task readSolarStorageTemperatureTask("Read solar storage temperature", []
 
   vars.slave.solar.storage = response.get();
 
-  ESP_LOGI(
-    L_OT, "Received solar storage temp: %.2f",
-    vars.slave.solar.storage
-  );
+  ESP_LOGI(L_OT, "Received solar storage temp: %.2f", vars.slave.solar.storage);
 
   Sensors::setValueByType(
     Sensors::Type::OT_SOLAR_STORAGE_TEMP,
@@ -1310,10 +1238,7 @@ static Task readSolarCollectorTemperatureTask("Read solar collector temperature"
 
   vars.slave.solar.collector = response.get();
 
-  ESP_LOGI(
-    L_OT, "Received solar collector temp: %.2f",
-    vars.slave.solar.collector
-  );
+  ESP_LOGI(L_OT, "Received solar collector temp: %.2f", vars.slave.solar.collector);
 
   Sensors::setValueByType(
     Sensors::Type::OT_SOLAR_COLLECTOR_TEMP,
@@ -1334,7 +1259,7 @@ static Task readFanSpeedTask("Read fan speed", [](void*) {
   vars.slave.fanSpeed.current = response.getActualHz();
 
   ESP_LOGI(
-    L_OT, "Received fan speed, setpoint: %hhu%%, current: %hhu%%",
+    L_OT, "Received fan speed, setpoint: %hhu Hz, current: %hhu Hz",
     vars.slave.fanSpeed.setpoint, vars.slave.fanSpeed.current
   );
 
@@ -1362,10 +1287,7 @@ static Task readPressureTask("Read pressure", [](void*) {
 
   vars.slave.pressure = value;
 
-  ESP_LOGI(
-    L_OT, "Received pressure: %.2f",
-    vars.slave.pressure
-  );
+  ESP_LOGI(L_OT, "Received pressure: %.2f", vars.slave.pressure);
 
   Sensors::setValueByType(
     Sensors::Type::OT_PRESSURE,
@@ -1385,10 +1307,7 @@ static Task readExhaustCo2Task("Read exhaust CO2", [](void*) {
 
   vars.slave.exhaust.co2 = response.getUInt();
 
-  ESP_LOGI(
-    L_OT, "Received exhaust CO2: %hu ppm",
-    vars.slave.exhaust.co2
-  );
+  ESP_LOGI(L_OT, "Received exhaust CO2: %hu ppm", vars.slave.exhaust.co2);
 
   Sensors::setValueByType(
     Sensors::Type::OT_EXHAUST_CO2,
@@ -1408,10 +1327,7 @@ static Task readExhaustFanSpeedTask("Read exhaust fan speed", [](void*) {
 
   vars.slave.exhaust.fanSpeed = response.getUInt();
 
-  ESP_LOGI(
-    L_OT, "Received exhaust fan speed: %hu rpm",
-    vars.slave.exhaust.fanSpeed
-  );
+  ESP_LOGI(L_OT, "Received exhaust fan speed: %hu rpm", vars.slave.exhaust.fanSpeed);
 
   Sensors::setValueByType(
     Sensors::Type::OT_EXHAUST_FAN_SPEED,
@@ -1431,10 +1347,7 @@ static Task readSupplyFanSpeedTask("Read supply fan speed", [](void*) {
 
   vars.slave.fanSpeed.supply = response.getUInt();
 
-  ESP_LOGI(
-    L_OT, "Received supply fan speed: %hu rpm",
-    vars.slave.fanSpeed.supply
-  );
+  ESP_LOGI(L_OT, "Received supply fan speed: %hu rpm", vars.slave.fanSpeed.supply);
 
   Sensors::setValueByType(
     Sensors::Type::OT_SUPPLY_FAN_SPEED,
@@ -1450,11 +1363,11 @@ static Task writeYearTask("Write year", [](void*) {
     const auto response = slave.sendRequest(request);
 
     if (!response.isSuccess() || response.getData() != request.getData()) {
-      ESP_LOGI(L_OT, "Failed set year of date");
+      ESP_LOGW(L_OT, "Failed set year to %hu", request.getUInt());
       return;
     }
 
-    ESP_LOGI(L_OT, "Year of date set successfully");
+    ESP_LOGI(L_OT, "Set year to %hu", request.getUInt());
   }
 });
 
@@ -1467,11 +1380,11 @@ static Task writeDayAndMonthTask("Write date", [](void*) {
     const auto response = slave.sendRequest(request);
 
     if (!response.isSuccess() || response.getData() != request.getData()) {
-      ESP_LOGI(L_OT, "Failed set day and month of date");
+      ESP_LOGW(L_OT, "Failed set date to %02hhu.%02hhu", request.getDay(), request.getMonth());
       return;
     }
 
-    ESP_LOGI(L_OT, "Day and month of date set successfully");
+    ESP_LOGI(L_OT, "Set date to %02hhu.%02hhu", request.getDay(), request.getMonth());
   }
 });
 
@@ -1484,11 +1397,11 @@ static Task writeTimeTask("Write time", [](void*) {
     const auto response = slave.sendRequest(request);
 
     if (!response.isSuccess() || response.getData() != request.getData()) {
-      ESP_LOGI(L_OT, "Failed set time");
+      ESP_LOGW(L_OT, "Failed set time to %02d:%02d", boilerTime.tm_hour, boilerTime.tm_min);
       return;
     }
 
-    ESP_LOGI(L_OT, "Time set successfully");
+    ESP_LOGI(L_OT, "Set time to %02d:%02d", boilerTime.tm_hour, boilerTime.tm_min);
   }
 });
 
@@ -1516,20 +1429,14 @@ static Task readPowerLimitsTask("Read power limits", [](void*) {
     settings.heating.maxModulation = vars.slave.modulation.min;
     requestSaveSettings();
 
-    ESP_LOGW(
-      L_SETTINGS_HEATING, "Updated min modulation: %hhu%%",
-      settings.heating.maxModulation
-    );
+    ESP_LOGW(L_SETTINGS_HEATING, "Updated max modulation: %hhu%%", settings.heating.maxModulation);
   }
 
   if (settings.dhw.maxModulation < vars.slave.modulation.min) {
     settings.dhw.maxModulation = vars.slave.modulation.min;
     requestSaveSettings();
 
-    ESP_LOGW(
-      L_SETTINGS_DHW, "Updated min modulation: %hhu%%",
-      settings.dhw.maxModulation
-    );
+    ESP_LOGW(L_SETTINGS_DHW, "Updated max modulation: %hhu%%", settings.dhw.maxModulation);
   }
 
   if (fabsf(settings.opentherm.maxPower) < 0.1f && vars.slave.power.max > 0.1f) {
@@ -1565,7 +1472,7 @@ static Task readDhwLimitsTask("Read DHW limits", [](void*) {
 
       // Integer settings need two distinct limits within their storage range.
       if (convertedMinTemp >= convertedMaxTemp) {
-        ESP_LOGW(L_OT_DHW, unrepresentableTemperatureLimitsMessage);
+        ESP_LOGW(L_OT_DHW, "Bad temp limits: min >= max after conversion");
         return;
       }
 
@@ -1593,7 +1500,10 @@ static Task readDhwLimitsTask("Read DHW limits", [](void*) {
         settings.dhw.maxTemp = static_cast<uint8_t>(convertedMaxTemp);
         requestSaveSettings();
 
-        ESP_LOGW(L_SETTINGS_DHW, "Updated min temp: %hhu, max temp: %hhu", settings.dhw.minTemp, settings.dhw.maxTemp);
+        ESP_LOGW(
+          L_SETTINGS_DHW, "Updated min temp: %hhu, max temp: %hhu",
+          settings.dhw.minTemp, settings.dhw.maxTemp
+        );
       }
 
     } else {
@@ -1629,7 +1539,7 @@ static Task readHeatingLimitsTask("Read heating limits", [](void*) {
 
       // Integer settings need two distinct limits within their storage range.
       if (convertedMinTemp >= convertedMaxTemp) {
-        ESP_LOGW(L_OT_HEATING, unrepresentableTemperatureLimitsMessage);
+        ESP_LOGW(L_OT_HEATING, "Bad temp limits: min >= max after conversion");
         return;
       }
 
@@ -1657,7 +1567,10 @@ static Task readHeatingLimitsTask("Read heating limits", [](void*) {
         settings.heating.maxTemp = static_cast<uint8_t>(convertedMaxTemp);
         requestSaveSettings();
 
-        ESP_LOGW(L_SETTINGS_HEATING, "Updated min temp: %hhu, max temp: %hhu", settings.heating.minTemp, settings.heating.maxTemp);
+        ESP_LOGW(
+          L_SETTINGS_HEATING, "Updated min temp: %hhu, max temp: %hhu",
+          settings.heating.minTemp, settings.heating.maxTemp
+        );
       }
 
     } else {
