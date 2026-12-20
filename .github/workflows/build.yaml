@@ -189,24 +189,24 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Move unstable tag
-        if: github.ref == 'refs/heads/dev'
-        run: |
-          git fetch --tags
-          git tag -f unstable
-          git push origin refs/tags/unstable --force
-
       - name: Download artifacts
         uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
 
-      - name: Generate Web Flasher manifest
+      - name: Package releases and generate Web Flasher manifest
         env:
           ENVS: ${{ needs.prepare.outputs.envs }}
           ENV_TITLES: ${{ needs.prepare.outputs.env_titles }}
         run: python3 tools/generate_webflasher.py --envs "$ENVS" --titles "$ENV_TITLES"
+
+      - name: Move unstable tag
+        if: github.ref == 'refs/heads/dev'
+        run: |
+          git fetch --tags
+          git tag -f unstable
+          git push origin refs/tags/unstable --force
 
       - name: Delete old release assets
         if: github.ref == 'refs/heads/dev'
@@ -217,6 +217,7 @@ jobs:
           fail-if-no-assets: false
           fail-if-no-release: false
           assets: |
+            *.zip
             *.bin
             *.elf
             webflasher.json
@@ -240,8 +241,7 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            artifacts/*.bin
-            artifacts/*.elf
+            artifacts/OTGateway_*.zip
             artifacts/webflasher.json
 
       - name: Publish new release
@@ -254,6 +254,5 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            artifacts/*.bin
-            artifacts/*.elf
+            artifacts/OTGateway_*.zip
             artifacts/webflasher.json
