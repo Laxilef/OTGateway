@@ -954,25 +954,35 @@ static Task readModulationTask("Read modulation", [](void*) {
   // Update modulation level
   if (vars.slave.flame) {
     const auto response = slave.sendRequest(ESP32OT::Messages::Float(ESP32OT::MessageID::RelModLevel));
-    const float value = response.get();
-
-    if (!response.isSuccess() || value < 0) {
+    if (!response.isSuccess()) {
       ESP_LOGW(L_OT, "Failed receive modulation level");
       return;
     }
 
-    vars.slave.modulation.current = value;
+    float value = response.get();
+    if (value < 0.0f || value > 100.0f) {
+      // IMG bug, issue #328
+      if (settings.opentherm.options.immergasFix) {
+        value = 0.0f;
+
+      } else {
+        ESP_LOGW(L_OT, "Bad response: %.2f", value);
+        return;
+      }
+    }
 
     float power = 0.0f;
     if (settings.opentherm.maxPower > 0.1f) {
       power += settings.opentherm.minPower;
 
-      if (vars.slave.modulation.current > 0) {
+      if (value > 0.0f) {
         power += (
           settings.opentherm.maxPower - settings.opentherm.minPower
-        ) / 100.0f * vars.slave.modulation.current;
+        ) / 100.0f * value;
       }
     }
+
+    vars.slave.modulation.current = value;
     vars.slave.power.current = power;
 
     ESP_LOGI(
