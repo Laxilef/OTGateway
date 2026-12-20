@@ -1849,7 +1849,7 @@ void initOpenTherm() {
     .setEnabledWhen(canUseBus)
     .onDone([](const Task&, uint32_t) {
       // Both tasks can reach each other's onDone; never re-enter an active task.
-      if (vars.slave.flame || vars.slave.modulation.current > 0) {
+      if (vars.slave.flame || vars.slave.modulation.current > 0 || vars.slave.power.current > 0.0f) {
         if (readModulationTask.idle() && readModulationTask.enabled()) {
           readModulationTask.forceRun();
         }
