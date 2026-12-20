@@ -50,6 +50,7 @@ def package_release(artifacts, environments, titles):
     archives[environment] = (archive, files)
     manifest.append({
       "name": title,
+      "env": environment,
       "archive": archive.name,
       "files": [
         {"address": "0x0", "name": firmware.name},
