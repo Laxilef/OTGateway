@@ -318,6 +318,10 @@ static void onDisconnectSlave() {
   vars.slave.fault.code = 0;
   vars.slave.diag.active = false;
   vars.slave.diag.code = 0;
+
+  if (settings.heating.softHeating.enabled || vars.master.heating.softHeating) {
+    regulatorTask.requestEarlyRun();
+  }
 }
 
 static bool isSlaveReady() {
@@ -500,133 +504,6 @@ static Task maintainOpenThermTask("Maintain OpenTherm", [](void*) {
       pinMode(settings.opentherm.rxLedGpio, OUTPUT);
       digitalWrite(settings.opentherm.rxLedGpio, LOW);
       configuredRxLedGpio.store(settings.opentherm.rxLedGpio);
-    }
-  }
-});
-
-static Task readStatusTask("Read boiler status", [](void*) {
-  updateMasterState();
-
-  // Set boiler status LB
-  // Some boilers require this, although this is against protocol
-  uint8_t statusLb = 0;
-
-  // Immergas fix
-  // https://arduino.ru/forum/programmirovanie/termostat-opentherm-na-esp8266?page=15#comment-649392
-  if (settings.opentherm.options.immergasFix) {
-    statusLb = 0xCA;
-  }
-
-  // Mode flags follow the channel request, before applying its disabling action.
-
-  // Summer/winter mode
-  bool summerWinterMode = settings.opentherm.options.summerWinterMode;
-  if (settings.opentherm.options.heatingStateToSummerWinterMode) {
-    summerWinterMode = vars.master.heating.enabled == summerWinterMode;
-  }
-
-  // DHW blocking
-  bool dhwBlocking = settings.opentherm.options.dhwBlocking;
-  if (settings.opentherm.options.dhwStateAsDhwBlocking) {
-    dhwBlocking = vars.master.dhw.enabled == dhwBlocking;
-  }
-
-  ESP32OT::Messages::Status request(0, statusLb);
-  request
-    .setCentralHeatingEnabled(getSlaveChannelEnabled(
-      vars.master.heating.enabled, settings.opentherm.heatingDisablingAction
-    ))
-    .setHotWaterEnabled(
-      settings.opentherm.options.dhwSupport
-      && getSlaveChannelEnabled(vars.master.dhw.enabled, settings.opentherm.dhwDisablingAction)
-    )
-    .setCoolingEnabled(settings.opentherm.options.coolingSupport)
-    .setOutsideTemperatureCompensationEnabled(settings.opentherm.options.nativeOTC)
-    .setCh2Enabled(getSlaveChannelEnabled(
-      vars.master.ch2.enabled, settings.opentherm.ch2DisablingAction
-    ))
-    .setSummerWinterMode(summerWinterMode)
-    .setDhwBlocking(dhwBlocking);
-
-  const auto response = slave.sendRequest(request);
-  const bool validStatus = response.isSuccess();
-  if (!validStatus) {
-    ESP_LOGW(
-      L_OT, "Failed receive boiler status: %s",
-      ESP32OT::Protocol::Frame::statusToString(response.getStatus())
-    );
-
-  } else {
-    lastSuccessStatusResponse = millis();
-    vars.slave.heating.active = response.isCentralHeatingActive();
-    vars.slave.dhw.active = settings.opentherm.options.dhwSupport ? response.isHotWaterActive() : false;
-    vars.slave.flame = response.isFlameOn();
-    vars.slave.cooling.active = response.isCoolingActive();
-    vars.slave.ch2.active = response.isCh2Active();
-    vars.slave.fault.active = response.isFault();
-
-    if (!settings.opentherm.options.ignoreDiagState) {
-      vars.slave.diag.active = response.isDiagnostic();
-
-    } else if (vars.slave.diag.active) {
-      vars.slave.diag.active = false;
-    }
-
-    if (!vars.slave.fault.active && vars.slave.fault.code != 0) {
-      vars.slave.fault.code = 0;
-    }
-
-    if (!vars.slave.diag.active && vars.slave.diag.code != 0) {
-      vars.slave.diag.code = 0;
-    }
-
-    ESP_LOGI(
-      L_OT, "Received boiler status. Heating: %hhu; DHW: %hhu; flame: %hhu; cooling: %hhu; channel 2: %hhu; fault: %hhu; diag: %hhu",
-      vars.slave.heating.active, vars.slave.dhw.active,
-      vars.slave.flame, vars.slave.cooling.active, vars.slave.ch2.active, vars.slave.fault.active, vars.slave.diag.active
-    );
-  }
-
-  if (!vars.slave.connected && validStatus) {
-    ESP_LOGI(
-      L_OT,
-      "Connected, downtime: %lu s.",
-      (millis() - disconnectedTime) / 1000
-    );
-
-    connectedTime = millis();
-    vars.slave.connected = true;
-  }
-
-  // 5 request retries
-  // 1000ms maximum response waiting time
-  // 100ms delay between requests
-  // +15%
-  // 5 * (1000 + 100) * 1.15 = 6325 ms
-  if (vars.slave.connected && !validStatus && millis() - lastSuccessStatusResponse > 6325) {
-    onDisconnectSlave();
-  }
-
-  // If boiler is disconnected, no need try setting other OT stuff
-  if (!vars.slave.connected) {
-    // reset bus
-    if (millis() - disconnectedTime > resetBusInterval) {
-      if (millis() - resetBusTime > resetBusInterval) {
-        ESP_LOGI(L_OT, "Reset bus...");
-
-        if (!slave.end()) {
-          ESP_LOGW(L_OT, "Failed stop");
-        }
-
-        resetBusTime = millis();
-        ::delay(5000);
-      }
-    }
-
-  } else {
-    std::unique_lock<std::mutex> mqttLock(mqttMutex, std::try_to_lock);
-    if (mqttLock.owns_lock() && mqttPublishStateTask) {
-      mqttPublishStateTask->requestEarlyRun();
     }
   }
 });
@@ -1113,6 +990,10 @@ static Task readHeatingTemperatureTask("Read heating temperature", [](void*) {
     vars.slave.heating.currentTemp,
     Sensors::ValueType::TEMPERATURE
   );
+
+  if (settings.heating.softHeating.enabled || vars.master.heating.softHeating) {
+    regulatorTask.requestEarlyRun();
+  }
 });
 
 static Task readHeatingReturnTemperatureTask("Read return temperature", [](void*) {
@@ -1809,6 +1690,156 @@ static Task readCoolingHoursTask("Read cooling hours", [](void*) {
   );
 });
 
+static Task readStatusTask("Read boiler status", [](void*) {
+  updateMasterState();
+
+  // Set boiler status LB
+  // Some boilers require this, although this is against protocol
+  uint8_t statusLb = 0;
+
+  // Immergas fix
+  // https://arduino.ru/forum/programmirovanie/termostat-opentherm-na-esp8266?page=15#comment-649392
+  if (settings.opentherm.options.immergasFix) {
+    statusLb = 0xCA;
+  }
+
+  // Mode flags follow the channel request, before applying its disabling action.
+
+  // Summer/winter mode
+  bool summerWinterMode = settings.opentherm.options.summerWinterMode;
+  if (settings.opentherm.options.heatingStateToSummerWinterMode) {
+    summerWinterMode = vars.master.heating.enabled == summerWinterMode;
+  }
+
+  // DHW blocking
+  bool dhwBlocking = settings.opentherm.options.dhwBlocking;
+  if (settings.opentherm.options.dhwStateAsDhwBlocking) {
+    dhwBlocking = vars.master.dhw.enabled == dhwBlocking;
+  }
+
+  ESP32OT::Messages::Status request(0, statusLb);
+  request
+    .setCentralHeatingEnabled(getSlaveChannelEnabled(
+      vars.master.heating.enabled, settings.opentherm.heatingDisablingAction
+    ))
+    .setHotWaterEnabled(
+      settings.opentherm.options.dhwSupport
+      && getSlaveChannelEnabled(vars.master.dhw.enabled, settings.opentherm.dhwDisablingAction)
+    )
+    .setCoolingEnabled(settings.opentherm.options.coolingSupport)
+    .setOutsideTemperatureCompensationEnabled(settings.opentherm.options.nativeOTC)
+    .setCh2Enabled(getSlaveChannelEnabled(
+      vars.master.ch2.enabled, settings.opentherm.ch2DisablingAction
+    ))
+    .setSummerWinterMode(summerWinterMode)
+    .setDhwBlocking(dhwBlocking);
+
+  const auto response = slave.sendRequest(request);
+  const bool validStatus = response.isSuccess();
+  if (!validStatus) {
+    ESP_LOGW(
+      L_OT, "Failed receive boiler status: %s",
+      ESP32OT::Protocol::Frame::statusToString(response.getStatus())
+    );
+
+  } else {
+    lastSuccessStatusResponse = millis();
+
+    vars.slave.heating.active = response.isCentralHeatingActive();
+    vars.slave.dhw.active = settings.opentherm.options.dhwSupport && response.isHotWaterActive();
+    vars.slave.flame = response.isFlameOn();
+    vars.slave.cooling.active = response.isCoolingActive();
+    vars.slave.ch2.active = response.isCh2Active();
+    vars.slave.fault.active = response.isFault();
+
+    if (vars.slave.flame && vars.slave.heating.active) {
+      if (vars.slave.stats.heatingBurnerStartAt == 0) {
+        vars.slave.stats.heatingBurnerStartAt = lastSuccessStatusResponse;
+
+        if (settings.heating.softHeating.enabled) {
+          readHeatingTemperatureTask.requestEarlyRun();
+        }
+      }
+
+    } else {
+      vars.slave.stats.heatingBurnerStartAt = 0;
+    }
+
+    if (vars.slave.flame && vars.slave.dhw.active) {
+      if (vars.slave.stats.dhwBurnerStartAt == 0) {
+        vars.slave.stats.dhwBurnerStartAt = lastSuccessStatusResponse;
+      }
+
+    } else {
+      vars.slave.stats.dhwBurnerStartAt = 0;
+    }
+
+    if (!settings.opentherm.options.ignoreDiagState) {
+      vars.slave.diag.active = response.isDiagnostic();
+
+    } else if (vars.slave.diag.active) {
+      vars.slave.diag.active = false;
+    }
+
+    if (!vars.slave.fault.active && vars.slave.fault.code != 0) {
+      vars.slave.fault.code = 0;
+    }
+
+    if (!vars.slave.diag.active && vars.slave.diag.code != 0) {
+      vars.slave.diag.code = 0;
+    }
+
+    ESP_LOGI(
+      L_OT, "Received boiler status. Heating: %hhu; DHW: %hhu; flame: %hhu; cooling: %hhu; channel 2: %hhu; fault: %hhu; diag: %hhu",
+      vars.slave.heating.active, vars.slave.dhw.active,
+      vars.slave.flame, vars.slave.cooling.active, vars.slave.ch2.active, vars.slave.fault.active, vars.slave.diag.active
+    );
+  }
+
+  if (!vars.slave.connected && validStatus) {
+    ESP_LOGI(
+      L_OT,
+      "Connected, downtime: %lu s.",
+      (millis() - disconnectedTime) / 1000
+    );
+
+    connectedTime = millis();
+    vars.slave.connected = true;
+  }
+
+  // 5 request retries
+  // 1000ms maximum response waiting time
+  // 100ms delay between requests
+  // +15%
+  // 5 * (1000 + 100) * 1.15 = 6325 ms
+  if (vars.slave.connected && !validStatus && millis() - lastSuccessStatusResponse > 6325) {
+    onDisconnectSlave();
+  }
+
+  // If boiler is disconnected, no need try setting other OT stuff
+  if (!vars.slave.connected) {
+    // reset bus
+    if (millis() - disconnectedTime > resetBusInterval) {
+      if (millis() - resetBusTime > resetBusInterval) {
+        ESP_LOGI(L_OT, "Reset bus...");
+
+        if (!slave.end()) {
+          ESP_LOGW(L_OT, "Failed stop");
+        }
+
+        resetBusTime = millis();
+        ::delay(5000);
+      }
+    }
+
+  } else {
+    std::unique_lock<std::mutex> mqttLock(mqttMutex, std::try_to_lock);
+    if (mqttLock.owns_lock() && mqttPublishStateTask) {
+      mqttPublishStateTask->requestEarlyRun();
+    }
+  }
+});
+
 // Status may force this task while running its own onDone.
 static void onOperationDone(const Task&, uint32_t) {
   if (readStatusTask.idle()) {
@@ -1848,10 +1879,16 @@ void initOpenTherm() {
   readStatusTask.setInterval(750)
     .setEnabledWhen(canUseBus)
     .onDone([](const Task&, uint32_t) {
-      // Both tasks can reach each other's onDone; never re-enter an active task.
+      // Both reads can call back into Status from onDone. Never re-enter an active task.
       if (vars.slave.flame || vars.slave.modulation.current > 0 || vars.slave.power.current > 0.0f) {
         if (readModulationTask.idle() && readModulationTask.enabled()) {
           readModulationTask.forceRun();
+        }
+      }
+
+      if (vars.master.heating.softHeating) {
+        if (readHeatingTemperatureTask.idle() && readHeatingTemperatureTask.enabled()) {
+          readHeatingTemperatureTask.forceRun();
         }
       }
     });
@@ -2059,7 +2096,10 @@ void initOpenTherm() {
   // Read the heating supply temperature.
   readHeatingTemperatureTask.setInterval(5000)
     .setEnabledWhen([] {
-      return isSlaveReady() && Sensors::hasByType(Sensors::Type::OT_HEATING_TEMP, true);
+      return isSlaveReady() && (
+        Sensors::hasByType(Sensors::Type::OT_HEATING_TEMP, true) ||
+        settings.heating.softHeating.enabled
+      );
     })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readHeatingTemperatureTask);

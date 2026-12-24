@@ -256,6 +256,40 @@
               <hr />
 
               <details>
+                <summary><b data-i18n>settings.heating.softHeating.title</b></summary>
+
+                <div>
+                  <fieldset>
+                    <label>
+                      <input type="checkbox" name="soft_heating[enabled]" value="true">
+                      <span data-i18n>settings.enable</span>
+                    </label>
+                  </fieldset>
+
+                  <div class="grid">
+                    <label>
+                      <span data-i18n>settings.heating.softHeating.delta</span>
+                      <input type="number" inputmode="decimal" name="soft_heating[delta]" min="0" max="5" step="0.1" required>
+                    </label>
+
+                    <label>
+                      <span data-i18n>settings.heating.softHeating.step</span>
+                      <input type="number" inputmode="decimal" name="soft_heating[step]" min="0.5" max="5" step="0.1" required>
+                    </label>
+                  </div>
+
+                  <label>
+                    <span data-i18n>settings.heating.softHeating.interval</span>
+                    <input type="number" inputmode="decimal" name="soft_heating[interval]" min="0.5" max="5" step="0.1" required>
+                  </label>
+                </div>
+
+                <small data-i18n>settings.heating.softHeating.desc</small>
+              </details>
+
+              <hr />
+
+              <details>
                 <summary><b data-i18n>settings.ohProtection.title</b></summary>
 
                 <div class="grid">
@@ -1277,6 +1311,10 @@
             }, form);
             setCheckboxValue("[name='hysteresis[enabled]']", data.heating.hysteresis.enabled, form);
             setInputValue("[name='hysteresis[value]']", data.heating.hysteresis.value, {}, form);
+            setCheckboxValue("[name='soft_heating[enabled]']", data.heating.soft_heating.enabled, form);
+            setInputValue("[name='soft_heating[delta]']", data.heating.soft_heating.delta, {}, form);
+            setInputValue("[name='soft_heating[step]']", data.heating.soft_heating.step, {}, form);
+            setInputValue("[name='soft_heating[interval]']", data.heating.soft_heating.interval, {}, form);
             setInputValue("[name='turbo_factor']", data.heating.turbo_factor, {}, form);
             setInputValue("[name='max_modulation']", data.heating.max_modulation, {}, form);
             setSelectValue("[name='indoor_temp_avg_type']", data.heating.indoor_temp_avg_type, form);

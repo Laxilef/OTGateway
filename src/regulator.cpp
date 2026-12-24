@@ -257,7 +257,81 @@ static float getHeatingSetpointTemp() {
   return setpoint;
 }
 
-static Task regulatorTask("Regulator", [](void*) {
+static float softHeating(const float setpoint) {
+  static uint32_t startedAt = 0;
+  static uint32_t updatedAt = 0;
+  static float softenedSetpoint = 0.0f;
+  static float previousSetpoint = 0.0f;
+
+  const bool setpointChanged = isFloatDifferent(setpoint, previousSetpoint, 0.5f);
+  previousSetpoint = setpoint;
+
+  if (!settings.heating.softHeating.enabled || settings.opentherm.options.nativeOTC) {
+    if (vars.master.heating.softHeating) {
+      vars.master.heating.softHeating = false;
+      startedAt = 0;
+    }
+
+    return setpoint;
+  }
+
+  if (vars.master.heating.freezing || vars.emergency.state) {
+    if (vars.master.heating.softHeating) {
+      vars.master.heating.softHeating = false;
+      startedAt = 0;
+    }
+
+    return setpoint;
+  }
+
+  if (!vars.slave.flame || !vars.slave.heating.active || vars.slave.heating.currentTemp <= 0.0f) {
+    vars.master.heating.softHeating = false;
+    startedAt = 0;
+
+    return setpoint;
+  }
+
+  // Start a new cycle or re-enter after a target change.
+  const uint32_t now = millis();
+  bool needSoftHeating = startedAt != vars.slave.stats.heatingBurnerStartAt;
+  if (!vars.master.heating.softHeating && setpointChanged) {
+    if (setpoint - vars.slave.heating.currentTemp > settings.heating.softHeating.delta) {
+      needSoftHeating = true;
+    }
+  }
+
+  if (needSoftHeating) {
+    softenedSetpoint = settings.heating.minTemp;
+    startedAt = vars.slave.stats.heatingBurnerStartAt;
+    updatedAt = now;
+
+    vars.master.heating.softHeating = true;
+  }
+
+  if (!vars.master.heating.softHeating) {
+    return setpoint;
+
+  } else if (vars.slave.heating.currentTemp >= setpoint) {
+    vars.master.heating.softHeating = false;
+    return setpoint;
+  }
+
+  const float elapsedIntervals = (now - updatedAt) / (settings.heating.softHeating.interval * 60000.0f);
+  softenedSetpoint = fmaxf(
+    softenedSetpoint + settings.heating.softHeating.step * elapsedIntervals,
+    vars.slave.heating.currentTemp - settings.heating.softHeating.delta
+  );
+
+  if (softenedSetpoint >= setpoint) {
+    vars.master.heating.softHeating = false;
+    return setpoint;
+  }
+
+  updatedAt = now;
+  return constrain(softenedSetpoint, settings.heating.minTemp, setpoint);
+}
+
+Task regulatorTask("Regulator", [](void*) {
   indoorSensorsConnected = Sensors::hasValueByPurpose(Sensors::Purpose::INDOOR_TEMP, Sensors::ValueType::TEMPERATURE);
 
   if (pidTask.enabled()) {
@@ -286,11 +360,12 @@ static Task regulatorTask("Regulator", [](void*) {
   vars.master.heating.targetTemp = settings.opentherm.options.nativeOTC
     ? setpointTemp
     : settings.heating.target;
-  vars.master.heating.setpointTemp = roundf(constrain(
+  const float limitedSetpointTemp = constrain(
     setpointTemp,
     getHeatingMinSetpointTemp(),
     getHeatingMaxSetpointTemp()
-  ), 0);
+  );
+  vars.master.heating.setpointTemp = roundf(softHeating(limitedSetpointTemp), 0);
 
   Sensors::setValueByType(
     Sensors::Type::HEATING_SETPOINT_TEMP,

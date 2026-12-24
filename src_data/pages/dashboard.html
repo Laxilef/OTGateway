@@ -192,6 +192,10 @@
                   <td><i class="mHeatBlocking"></i></td>
                 </tr>
                 <tr>
+                  <th scope="row" data-i18n>dashboard.states.mHeatSoftHeating</th>
+                  <td><i class="mHeatSoftHeating"></i></td>
+                </tr>
+                <tr>
                   <th scope="row" data-i18n>dashboard.states.mHeatOverheat</th>
                   <td><i class="mHeatOverheat"></i></td>
                 </tr>
@@ -684,6 +688,7 @@
               result.master.heating.blocking ? "red" : "green"
             );
             setState('.mHeatSmartControl', result.master.heating.smart_control);
+            setState('.mHeatSoftHeating', result.master.heating.soft_heating);
             setStatus(
               '.mHeatOverheat',
               result.master.heating.overheat ? "success" : "error",

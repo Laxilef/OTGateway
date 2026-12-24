@@ -758,6 +758,21 @@ bool publishHaEntity(HaEntity entityId, bool remove) {
       break;
     }
 
+    case HA_ENTITY_SOFT_HEATING: {
+      auto state = std::make_unique<HA::State>("soft_heating", "Soft heating");
+      if (!remove) {
+        state->stateTopic = "~/state/master/heating/soft_heating";
+        state->category = HA::Category::DIAGNOSTIC;
+        state->payloadOn = S_TRUE;
+        state->payloadOff = S_FALSE;
+        state->icon = "mdi:thermometer-plus";
+        state->enabledByDefault = false;
+        state->expireAfter = stateExpiration;
+      }
+      entity = std::move(state);
+      break;
+    }
+
     case HA_ENTITY_HEATING_OVERHEAT: {
       auto state = std::make_unique<HA::State>("heating_overheat", "Heating overheat");
       if (!remove) {

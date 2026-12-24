@@ -118,6 +118,7 @@
         "sDiagCode": "诊断代码",
         "mHeatEnabled": "供暖功能已启用",
         "mHeatBlocking": "供暖",
+        "mHeatSoftHeating": "渐进式供暖",
         "mHeatOverheat": "供暖超热保护",
         "mHeatFreezing": "防冻保护",
         "sHeatActive": "供暖激活状态",
@@ -397,6 +398,13 @@
           "title": "滞回",
           "desc": "滞回有助于维持设定的室内温度（在使用«Equitherm»和/或«PID»时）。强制禁用加热当<code>current indoor > target + value</code>，启用加热当<code>current indoor < (target - value)</code>。",
           "value": "值 <small>(以度为单位)</small>"
+        },
+        "softHeating": {
+          "title": "渐进式供暖",
+          "delta": "设定温度低于供水温度的最大温差 <small>(°C)</small>",
+          "step": "升温步长 <small>(°C)</small>",
+          "interval": "升温间隔 <small>(分钟)</small>",
+          "desc": "点火或更改目标温度后，设定温度按指定温差跟随供水温度变化，每个间隔至少提高一个步长。原生 OTC 模式下此功能不生效。"
         },
         "turboFactor": "Turbo 模式系数",
         "indoorTempAvgType": {

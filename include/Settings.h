@@ -151,6 +151,13 @@ struct HeatingSettings {
   } hysteresis;
 
   struct {
+    bool enabled = false;
+    float delta = 2.0f;
+    float step = 1.0f;
+    float interval = 1.0f;
+  } softHeating;
+
+  struct {
     uint8_t highTemp = 95;
     uint8_t lowTemp = 90;
   } overheatProtection;
@@ -275,6 +282,7 @@ struct Variables {
       bool blocking = false;
       bool enabled = false;
       bool smartControl = false;
+      bool softHeating = false;
       bool overheat = false;
       bool freezing = false;
       float setpointTemp = 0.0f;
@@ -369,6 +377,8 @@ struct Variables {
       uint16_t dhwBurnerHours = 0;
       uint16_t heatingPumpHours = 0;
       uint16_t dhwPumpHours = 0;
+      uint32_t heatingBurnerStartAt = 0;
+      uint32_t dhwBurnerStartAt = 0;
     } stats;
 
     struct {

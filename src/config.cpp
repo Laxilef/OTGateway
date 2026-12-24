@@ -1880,6 +1880,15 @@ static SettingResult applySetting(HeatingSettings& dst, std::string_view path, b
     return {.changed = changed, .accepted = true};
   }
 
+  if (path == "soft_heating/enabled") {
+    if (value != dst.softHeating.enabled) {
+      dst.softHeating.enabled = value;
+      changed = true;
+    }
+
+    return {.changed = changed, .accepted = true};
+  }
+
   return {};
 }
 
@@ -1900,6 +1909,48 @@ static SettingResult applySetting(HeatingSettings& dst, std::string_view path, f
 
     if (isFloatDifferent(value, dst.hysteresis.value, 0.0001f)) {
       dst.hysteresis.value = value;
+      changed = true;
+    }
+
+    return {.changed = changed, .accepted = true};
+  }
+
+  if (path == "soft_heating/delta") {
+    if (!std::isfinite(input) || input < 0.0f || input > 5.0f) {
+      return {};
+    }
+
+    const float value = roundf(input, 1);
+    if (isFloatDifferent(value, dst.softHeating.delta, 0.05f)) {
+      dst.softHeating.delta = value;
+      changed = true;
+    }
+
+    return {.changed = changed, .accepted = true};
+  }
+
+  if (path == "soft_heating/step") {
+    if (!std::isfinite(input) || input < 0.5f || input > 5.0f) {
+      return {};
+    }
+
+    const float value = roundf(input, 1);
+    if (isFloatDifferent(value, dst.softHeating.step, 0.05f)) {
+      dst.softHeating.step = value;
+      changed = true;
+    }
+
+    return {.changed = changed, .accepted = true};
+  }
+
+  if (path == "soft_heating/interval") {
+    if (!std::isfinite(input) || input < 0.5f || input > 5.0f) {
+      return {};
+    }
+
+    const float value = roundf(input, 1);
+    if (isFloatDifferent(value, dst.softHeating.interval, 0.05f)) {
+      dst.softHeating.interval = value;
       changed = true;
     }
 
@@ -2131,14 +2182,21 @@ JsonVariant toJson(const HeatingSettings& src, JsonVariant dst) {
   heating[S_ENABLED] = src.enabled;
   heating[S_TURBO] = src.turbo;
   heating[S_TARGET] = roundf(convertTemp(src.target, UnitSystem::METRIC, settings.system.unitSystem), 2);
-  heating[S_HYSTERESIS][S_ENABLED] = src.hysteresis.enabled;
-  heating[S_HYSTERESIS][S_VALUE] = roundf(src.hysteresis.value, 3);
   heating[S_TURBO_FACTOR] = roundf(src.turboFactor, 3);
   heating[S_MIN_TEMP] = convertTemp(src.minTemp, UnitSystem::METRIC, settings.system.unitSystem);
   heating[S_MAX_TEMP] = convertTemp(src.maxTemp, UnitSystem::METRIC, settings.system.unitSystem);
   heating[S_MAX_MODULATION] = src.maxModulation;
   heating[S_INDOOR_TEMP_AVG_TYPE] = static_cast<uint8_t>(src.indoorTempAvgType);
   heating[S_OUTDOOR_TEMP_AVG_TYPE] = static_cast<uint8_t>(src.outdoorTempAvgType);
+
+  heating[S_HYSTERESIS][S_ENABLED] = src.hysteresis.enabled;
+  heating[S_HYSTERESIS][S_VALUE] = roundf(src.hysteresis.value, 3);
+
+  auto softHeating = heating[S_SOFT_HEATING].to<JsonObject>();
+  softHeating[S_ENABLED] = src.softHeating.enabled;
+  softHeating[S_DELTA] = roundf(src.softHeating.delta, 1);
+  softHeating[S_STEP] = roundf(src.softHeating.step, 1);
+  softHeating[S_INTERVAL] = roundf(src.softHeating.interval, 1);
 
   auto heatingOverheatProtection = heating[S_OVERHEAT_PROTECTION].to<JsonObject>();
   heatingOverheatProtection[S_HIGH_TEMP] = src.overheatProtection.highTemp == 0
@@ -2168,20 +2226,6 @@ SettingResult fromJson(JsonVariantConst src, HeatingSettings& dst) {
   if (src[S_TURBO].is<bool>()) {
     const auto value = src[S_TURBO].as<bool>();
     const auto fieldResult = applySetting(dst, S_TURBO, value);
-    result.changed = fieldResult.changed || result.changed;
-    result.accepted = fieldResult.accepted || result.accepted;
-  }
-
-  if (src[S_HYSTERESIS][S_ENABLED].is<bool>()) {
-    const auto value = src[S_HYSTERESIS][S_ENABLED].as<bool>();
-    const auto fieldResult = applySetting(dst, "hysteresis/enabled", value);
-    result.changed = fieldResult.changed || result.changed;
-    result.accepted = fieldResult.accepted || result.accepted;
-  }
-
-  if (src[S_HYSTERESIS][S_VALUE].is<float>()) {
-    const auto value = src[S_HYSTERESIS][S_VALUE].as<float>();
-    const auto fieldResult = applySetting(dst, "hysteresis/value", value);
     result.changed = fieldResult.changed || result.changed;
     result.accepted = fieldResult.accepted || result.accepted;
   }
@@ -2227,6 +2271,48 @@ SettingResult fromJson(JsonVariantConst src, HeatingSettings& dst) {
   if (src[S_OUTDOOR_TEMP_AVG_TYPE].is<uint8_t>()) {
     const auto value = src[S_OUTDOOR_TEMP_AVG_TYPE].as<uint8_t>();
     const auto fieldResult = applySetting(dst, S_OUTDOOR_TEMP_AVG_TYPE, static_cast<float>(value));
+    result.changed = fieldResult.changed || result.changed;
+    result.accepted = fieldResult.accepted || result.accepted;
+  }
+
+  if (src[S_HYSTERESIS][S_ENABLED].is<bool>()) {
+    const auto value = src[S_HYSTERESIS][S_ENABLED].as<bool>();
+    const auto fieldResult = applySetting(dst, "hysteresis/enabled", value);
+    result.changed = fieldResult.changed || result.changed;
+    result.accepted = fieldResult.accepted || result.accepted;
+  }
+
+  if (src[S_HYSTERESIS][S_VALUE].is<float>()) {
+    const auto value = src[S_HYSTERESIS][S_VALUE].as<float>();
+    const auto fieldResult = applySetting(dst, "hysteresis/value", value);
+    result.changed = fieldResult.changed || result.changed;
+    result.accepted = fieldResult.accepted || result.accepted;
+  }
+
+  if (src[S_SOFT_HEATING][S_ENABLED].is<bool>()) {
+    const auto value = src[S_SOFT_HEATING][S_ENABLED].as<bool>();
+    const auto fieldResult = applySetting(dst, "soft_heating/enabled", value);
+    result.changed = fieldResult.changed || result.changed;
+    result.accepted = fieldResult.accepted || result.accepted;
+  }
+
+  if (src[S_SOFT_HEATING][S_DELTA].is<float>()) {
+    const auto value = src[S_SOFT_HEATING][S_DELTA].as<float>();
+    const auto fieldResult = applySetting(dst, "soft_heating/delta", value);
+    result.changed = fieldResult.changed || result.changed;
+    result.accepted = fieldResult.accepted || result.accepted;
+  }
+
+  if (src[S_SOFT_HEATING][S_STEP].is<float>()) {
+    const auto value = src[S_SOFT_HEATING][S_STEP].as<float>();
+    const auto fieldResult = applySetting(dst, "soft_heating/step", value);
+    result.changed = fieldResult.changed || result.changed;
+    result.accepted = fieldResult.accepted || result.accepted;
+  }
+
+  if (src[S_SOFT_HEATING][S_INTERVAL].is<float>()) {
+    const auto value = src[S_SOFT_HEATING][S_INTERVAL].as<float>();
+    const auto fieldResult = applySetting(dst, "soft_heating/interval", value);
     result.changed = fieldResult.changed || result.changed;
     result.accepted = fieldResult.accepted || result.accepted;
   }
@@ -3911,6 +3997,7 @@ JsonVariant toJson(const Variables& src, JsonVariant dst) {
   mHeating[S_ENABLED] = src.master.heating.enabled;
   mHeating[S_BLOCKING] = src.master.heating.blocking;
   mHeating[S_SMART_CONTROL] = src.master.heating.smartControl;
+  mHeating[S_SOFT_HEATING] = src.master.heating.softHeating;
   mHeating[S_OVERHEAT] = src.master.heating.overheat;
   mHeating[S_FREEZING] = src.master.heating.freezing;
   mHeating[S_SETPOINT_TEMP] = roundf((src.master.heating.setpointTemp == 0 ? 0 : convertTemp(src.master.heating.setpointTemp, UnitSystem::METRIC, settings.system.unitSystem)), 2);

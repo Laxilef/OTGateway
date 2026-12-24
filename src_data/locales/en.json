@@ -118,6 +118,7 @@
         "sDiagCode": "Diagnostic code",
         "mHeatEnabled": "Heating enabled",
         "mHeatBlocking": "Heating blocked",
+        "mHeatSoftHeating": "Gradual heating",
         "mHeatOverheat": "Heating overheat",
         "mHeatFreezing": "Heating freezing",
         "sHeatActive": "Heating active",
@@ -397,6 +398,13 @@
           "title": "Hysteresis",
           "desc": "Hysteresis is useful for maintaining a set indoor temp (when using «Equitherm» and/or «PID»). Forces disable heating when <code>current indoor > target + value</code> and enable heating when <code>current indoor < (target - value)</code>.",
           "value": "Value <small>(in degrees)</small>"
+        },
+        "softHeating": {
+          "title": "Gradual heating",
+          "delta": "Max. setpoint lag <small>(°C)</small>",
+          "step": "Setpoint increase <small>(°C)</small>",
+          "interval": "Increase interval <small>(min)</small>",
+          "desc": "After ignition or a target change, the setpoint tracks the flow temperature with the selected offset and rises by at least one step per interval. Gradual heating is inactive in native OTC mode."
         },
         "turboFactor": "Turbo mode coeff.",
         "indoorTempAvgType": {

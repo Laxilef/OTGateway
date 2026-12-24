@@ -118,6 +118,7 @@
         "sDiagCode": "Diagnosecode",
         "mHeatEnabled": "Verwarming ingeschakeld",
         "mHeatBlocking": "Verwarming geblokkeerd",
+        "mHeatSoftHeating": "Geleidelijk verwarmen",
         "mHeatOverheat": "Verwarming oververhit",
         "mHeatFreezing": "Verwarming vorstbescherming",
         "sHeatActive": "Verwarming actief",
@@ -397,6 +398,13 @@
           "title": "Hysterese",
           "desc": "Hysterese is nuttig voor het handhaven van een ingestelde binnentemperatuur (bij gebruik van «Equitherm» en/of «PID»). Forceert uitschakelen van verwarming wanneer <code>current indoor > target + value</code> en inschakelen van verwarming wanneer <code>current indoor < (target - value)</code>.",
           "value": "Waarde <small>(in graden)</small>"
+        },
+        "softHeating": {
+          "title": "Geleidelijk verwarmen",
+          "delta": "Max. afwijking onder de aanvoertemperatuur <small>(°C)</small>",
+          "step": "Verhoging per stap <small>(°C)</small>",
+          "interval": "Interval <small>(min)</small>",
+          "desc": "Na het ontsteken of een wijziging van de doeltemperatuur volgt de ingestelde temperatuur de aanvoertemperatuur met het gekozen verschil en stijgt ze per interval met minstens één stap. Deze functie is niet actief in de native OTC-modus."
         },
         "turboFactor": "Turbomodus coëff.",
         "indoorTempAvgType": {

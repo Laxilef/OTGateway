@@ -89,6 +89,7 @@ std::string getResetReason();
 
 // Control and regulation
 void initControl();
+extern Task regulatorTask;
 void initRegulator();
 void initLeds();
 

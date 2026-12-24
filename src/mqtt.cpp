@@ -251,6 +251,26 @@ static bool publishHeatingSettings(unsigned long intervalMs) {
     return true;
   }
 
+  published = publishField(settingsSnapshot, &settings.heating.softHeating.enabled, intervalMs, "settings/heating/soft_heating/enabled");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.heating.softHeating.delta, intervalMs, "settings/heating/soft_heating/delta");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.heating.softHeating.step, intervalMs, "settings/heating/soft_heating/step");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(settingsSnapshot, &settings.heating.softHeating.interval, intervalMs, "settings/heating/soft_heating/interval");
+  if (published) {
+    return true;
+  }
+
   published = publishField(
     settingsSnapshot, &settings.heating.turboFactor, intervalMs, [](float value) {
       return publishValue(mqttTopic("settings/heating/turbo_factor"), value, 3);
@@ -794,6 +814,11 @@ static bool publishMasterState(unsigned long intervalMs) {
   }
 
   published = publishField(varsSnapshot, &vars.master.heating.smartControl, intervalMs, "state/master/heating/smart_control");
+  if (published) {
+    return true;
+  }
+
+  published = publishField(varsSnapshot, &vars.master.heating.softHeating, intervalMs, "state/master/heating/soft_heating");
   if (published) {
     return true;
   }

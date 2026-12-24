@@ -118,6 +118,7 @@
         "sDiagCode": "Codice Diagnostica",
         "mHeatEnabled": "Riscaldamento attivato",
         "mHeatBlocking": "Riscaldamento bloccato",
+        "mHeatSoftHeating": "Riscaldamento graduale",
         "mHeatOverheat": "Riscaldamento surriscaldamento",
         "mHeatFreezing": "Protezione antigelo",
         "sHeatActive": "Riscaldamento attivo",
@@ -397,6 +398,13 @@
           "title": "Isteresi",
           "desc": "L'isteresi è utile per mantenere una temperatura interna impostata (quando si utilizza «Equitherm» e/o «PID»). Forza la disabilitazione del riscaldamento quando <code>current indoor > target + value</code> e abilita il riscaldamento quando <code>current indoor < (target - value)</code>.",
           "value": "Valore <small>(in gradi)</small>"
+        },
+        "softHeating": {
+          "title": "Riscaldamento graduale",
+          "delta": "Scarto massimo del setpoint <small>(°C)</small>",
+          "step": "Incremento del setpoint <small>(°C)</small>",
+          "interval": "Intervallo di incremento <small>(min)</small>",
+          "desc": "Dopo l’accensione o una modifica della temperatura obiettivo, il setpoint segue la temperatura di mandata con lo scarto impostato e aumenta di almeno un passo per intervallo. La funzione è inattiva in modalità OTC nativa."
         },
         "turboFactor": "Turbo mode coeff.",
         "indoorTempAvgType": {
