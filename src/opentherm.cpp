@@ -31,6 +31,22 @@ static unsigned long roomSetpointWriteTime = 0;
 static unsigned long ch2RoomSetpointWriteTime = 0;
 static std::atomic<uint8_t> configuredRxLedGpio{GPIO_IS_NOT_CONFIGURED};
 
+// Optional Data IDs are retried after slave initialization.
+static bool maxModulationSupported = true;
+static bool powerLimitsSupported = true;
+static bool roomTemperatureSupported = true;
+static bool ch2RoomTemperatureSupported = true;
+
+static bool markUnsupportedDataId(const ESP32OT::Messages::Message& response, bool& supported) {
+  if (response.getStatus() != ESP32OT::OperationStatus::UNKNOWN_DATA_ID) {
+    return false;
+  }
+
+  supported = false;
+  ESP_LOGW(L_OT, "Data ID %hhu: UNKNOWN_DATA_ID, retry after slave initialization", static_cast<uint8_t>(response.getId()));
+  return true;
+}
+
 
 static bool canUseBus() {
   return !restartTask.scheduled() && slave.isInitialized() &&
@@ -258,6 +274,10 @@ static Task initializeSlaveTask("Initialize slave", [](void*) {
     return;
   }
 
+  maxModulationSupported = true;
+  powerLimitsSupported = true;
+  roomTemperatureSupported = true;
+  ch2RoomTemperatureSupported = true;
   initializeSlaveTask.pause();
   initializedTime = millis();
 });
@@ -825,6 +845,10 @@ static Task writeMaxModulationTask("Write maximum modulation", [](void*) {
   const ESP32OT::Messages::Float request(ESP32OT::MessageID::MaxRelModLevelSetting, maxModulation);
   const auto response = slave.sendRequest(request);
 
+  if (markUnsupportedDataId(response, maxModulationSupported)) {
+    return;
+  }
+
   if (!response.isSuccess() || response.getData() != request.getData()) {
     ESP_LOGW(
       L_OT, "Failed set max modulation to %.2f%% (response: %.2f%%)",
@@ -904,6 +928,10 @@ Task writeRoomTemperatureTask("Write room temperature", [](void*) {
   );
   const auto response = slave.sendRequest(request);
 
+  if (markUnsupportedDataId(response, roomTemperatureSupported)) {
+    return;
+  }
+
   if (!response.isSuccess() || response.getData() != request.getData()) {
     ESP_LOGW(
       L_OT_HEATING, "Failed set current indoor temp to %.2f (response: %.2f)",
@@ -931,6 +959,10 @@ Task writeRoomTemperatureCh2Task("Write CH2 room temperature", [](void*) {
     indoorTemp
   );
   const auto response = slave.sendRequest(request);
+
+  if (markUnsupportedDataId(response, ch2RoomTemperatureSupported)) {
+    return;
+  }
 
   if (!response.isSuccess() || response.getData() != request.getData()) {
     ESP_LOGW(
@@ -1418,6 +1450,10 @@ static Task writeTimeTask("Write time", [](void*) {
 static Task readPowerLimitsTask("Read power limits", [](void*) {
   // Get min modulation level & max power
   const auto response = slave.sendRequest(ESP32OT::Messages::Capacity());
+
+  if (markUnsupportedDataId(response, powerLimitsSupported)) {
+    return;
+  }
 
   if (!response.isSuccess() || response.getMinModulation() > 100) {
     ESP_LOGW(L_OT, "Failed receive min modulation and max power");
@@ -1955,7 +1991,9 @@ void initOpenTherm() {
 
   // Write the maximum relative modulation level.
   writeMaxModulationTask.setInterval(5000)
-    .setEnabledWhen(isSlaveReady)
+    .setEnabledWhen([] {
+      return isSlaveReady() && maxModulationSupported;
+    })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(writeMaxModulationTask);
 
@@ -1994,7 +2032,7 @@ void initOpenTherm() {
   // Send the current indoor temperature.
   writeRoomTemperatureTask.setInterval(60000)
     .setEnabledWhen([] {
-      return isSlaveReady() &&
+      return isSlaveReady() && roomTemperatureSupported &&
              (settings.opentherm.options.nativeOTC || settings.opentherm.options.alwaysSendIndoorTemp);
     })
     .onDone([](const Task& task, uint32_t elapsed) {
@@ -2006,7 +2044,7 @@ void initOpenTherm() {
   // Send the current indoor temperature to CH2.
   writeRoomTemperatureCh2Task.setInterval(60000)
     .setEnabledWhen([] {
-      return isSlaveReady() &&
+      return isSlaveReady() && ch2RoomTemperatureSupported &&
              (settings.opentherm.options.nativeOTC || settings.opentherm.options.alwaysSendIndoorTemp) &&
              settings.opentherm.options.heatingToCh2;
     })
@@ -2190,7 +2228,9 @@ void initOpenTherm() {
 
   // Read minimum modulation and boiler power limits.
   readPowerLimitsTask.setInterval(60000)
-    .setEnabledWhen(isSlaveReady)
+    .setEnabledWhen([] {
+      return isSlaveReady() && powerLimitsSupported;
+    })
     .onDone(onOperationDone);
   openthermTaskManager.addTask(readPowerLimitsTask);
 
