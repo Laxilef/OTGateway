@@ -1547,6 +1547,7 @@ SettingResult fromJson(JsonVariantConst src, OpenThermSettings& dst) {
 JsonVariant toJson(const MqttSettings& src, JsonVariant dst) {
   auto mqtt = dst.to<JsonObject>();
   mqtt[S_ENABLED] = src.enabled;
+  mqtt[S_SECURED] = src.secured;
   mqtt[S_SERVER] = src.server;
   mqtt[S_PORT] = src.port;
   mqtt[S_USER] = src.user;
@@ -1568,6 +1569,20 @@ SettingResult fromJson(JsonVariantConst src, MqttSettings& dst) {
     result.accepted = true;
     if (value != dst.enabled) {
       dst.enabled = value;
+      result.changed = true;
+    }
+  }
+
+  if (src[S_SECURED].is<bool>()) {
+    #if MQTT_SSL_SUPPORTED
+    const auto value = src[S_SECURED].as<bool>();
+    #else
+    const auto value = false;
+    #endif
+
+    result.accepted = true;
+    if (value != dst.secured) {
+      dst.secured = value;
       result.changed = true;
     }
   }

@@ -6,7 +6,9 @@
 #define PROJECT_NAME                    "OpenTherm Gateway"
 #define PROJECT_REPO                    "https://github.com/Laxilef/OTGateway"
 
-#define MQTT_RECONNECT_INTERVAL         15000
+#define MQTT_CONNECT_TIMEOUT            7500      // ms
+#define MQTT_RECONNECT_INTERVAL         15000     // ms
+#define MQTT_KEEPALIVE_INTERVAL         60        // seconds
 #define MQTT_SENSOR_REPUBLISH_INTERVAL  300000u
 #define SETTINGS_VALID_VALUE            "stvalid" // only 8 chars!
 #define GPIO_IS_NOT_CONFIGURED          0xff
@@ -57,6 +59,10 @@
 
 #ifndef USE_ETHERNET
   #define USE_ETHERNET false
+#endif
+
+#ifndef MQTT_SSL_SUPPORTED
+  #define MQTT_SSL_SUPPORTED (CONFIG_MBEDTLS_CERTIFICATE_BUNDLE && CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL && CONFIG_MQTT_TRANSPORT_SSL)
 #endif
 
 #ifndef DEFAULT_HOSTNAME
@@ -141,6 +147,15 @@
 
 #ifndef DEFAULT_MQTT_ENABLED
   #define DEFAULT_MQTT_ENABLED false
+#endif
+
+#ifndef DEFAULT_MQTT_SECURED
+  #define DEFAULT_MQTT_SECURED false
+#endif
+
+#if DEFAULT_MQTT_SECURED && !MQTT_SSL_SUPPORTED
+  #undef DEFAULT_MQTT_SECURED
+  #define DEFAULT_MQTT_SECURED false
 #endif
 
 #ifndef DEFAULT_MQTT_SERVER

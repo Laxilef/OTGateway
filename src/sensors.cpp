@@ -5,6 +5,7 @@
 #include <DallasTemperature.h>
 #include <esp32DHT.h>
 #include <esp_system.h>
+#include <esp_random.h>
 #include <math.h>
 #include <string.h>
 
@@ -364,6 +365,37 @@ static void pollingDallasSensors(bool newPolling = true) {
 }
 
 #if USE_BLE
+template<typename T = esp_power_level_t>
+consteval T getMaxBlePower() {
+  if constexpr (requires { T::ESP_PWR_LVL_P20; }) {
+    return T::ESP_PWR_LVL_P20;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_P18; }) {
+    return T::ESP_PWR_LVL_P18;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_P15; }) {
+    return T::ESP_PWR_LVL_P15;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_P12; }) {
+    return T::ESP_PWR_LVL_P12;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_P9; }) {
+    return T::ESP_PWR_LVL_P9;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_P6; }) {
+    return T::ESP_PWR_LVL_P6;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_P3; }) {
+    return T::ESP_PWR_LVL_P3;
+
+  } else if constexpr (requires { T::ESP_PWR_LVL_N0; }) {
+    return T::ESP_PWR_LVL_N0;
+
+  } else {
+    static_assert(false, "No supported BLE power level found");
+  }
+}
+
 static void scanBleSensors() {
   if (!Sensors::hasByType(Sensors::Type::BLUETOOTH, true)) {
     if (NimBLEDevice::isInitialized()) {
@@ -393,11 +425,8 @@ static void scanBleSensors() {
     if (NimBLEDevice::init(PROJECT_NAME)) {
       ESP_LOGI(L_SENSORS_BLE, "Initialized");
 
-      #ifdef ESP_PWR_LVL_P20
-      NimBLEDevice::setPower(ESP_PWR_LVL_P20);
-      #elifdef ESP_PWR_LVL_P9
-      NimBLEDevice::setPower(ESP_PWR_LVL_P9);
-      #endif
+      // Set max power
+      NimBLEDevice::setPower(getMaxBlePower());
 
     } else {
       ESP_LOGW(L_SENSORS_BLE, "Unable to initialize!");
@@ -413,8 +442,6 @@ static void scanBleSensors() {
     #endif
     pBLEScan->setDuplicateFilter(false);
     pBLEScan->setMaxResults(0);
-    pBLEScan->setInterval(10000);
-    pBLEScan->setWindow(10000);
 
     ESP_LOGI(L_SENSORS_BLE, "Scanning initialized");
   }
@@ -436,13 +463,33 @@ static void scanBleSensors() {
 
   if (!pBLEScan->isScanning()) {
     activeScanBle = !activeScanBle;
-    pBLEScan->setActiveScan(activeScanBle);
 
-    if (pBLEScan->start(30000, false, false)) {
+    constexpr uint16_t minScanInterval = 5120;
+    constexpr uint16_t maxScanInterval = 10240;
+    constexpr uint16_t scanIntervalStep = 5;
+
+    const uint16_t scanInterval = minScanInterval + (esp_random() % (
+        (maxScanInterval - minScanInterval) / scanIntervalStep + 1
+      )) * scanIntervalStep;
+
+    #if MYNEWT_VAL(BLE_EXT_ADV)
+    const uint32_t scanDuration = scanInterval * 3UL * 2; // scanInterval x 3 channels x 2 PHY
+    #else
+    const uint32_t scanDuration = scanInterval * 3UL; // scanInterval x 3 channels
+    #endif
+
+    pBLEScan->setActiveScan(activeScanBle);
+    pBLEScan->setInterval(scanInterval);
+    pBLEScan->setWindow(scanInterval);
+
+    //const bool useWhitelist = bluetoothScanCallbacks.updateWhitelist();
+    //pBLEScan->setFilterPolicy(useWhitelist ? BLE_HCI_SCAN_FILT_USE_WL : BLE_HCI_SCAN_FILT_NO_WL);
+
+    if (pBLEScan->start(scanDuration, false, false)) {
       ESP_LOGI(
         L_SENSORS_BLE,
-        "%s scanning started",
-        activeScanBle ? "Active" : "Passive"
+        "%s scanning started, window/interval: %hu ms, duration: %lu ms",
+        activeScanBle ? "Active" : "Passive", scanInterval, scanDuration
       );
 
     } else {

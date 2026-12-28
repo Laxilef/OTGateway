@@ -500,16 +500,19 @@ static void fallbackToWifi() {
 
 static void configureWifiRadio() {
   // Apply the existing channel policy after the WiFi driver has started.
+  // JP allows channel 14
   const wifi_country_t country = {
     "JP",
     1,
     14,
-    CONFIG_ESP32_PHY_MAX_WIFI_TX_POWER,
+    CONFIG_ESP_PHY_MAX_WIFI_TX_POWER,
     WIFI_COUNTRY_POLICY_MANUAL
   };
 
   esp_wifi_set_country(&country);
-  //WiFi.setSleep(USE_BLE ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
+
+  constexpr auto txPower = static_cast<wifi_power_t>(CONFIG_ESP_PHY_MAX_WIFI_TX_POWER * 4);
+  WiFi.setTxPower(txPower);
   WiFi.setSleep(WIFI_PS_NONE);
 }
 
@@ -1290,6 +1293,23 @@ static Task reconnectTask("Reconnect network", Task::Type::ONCE, [](void*) {
 });
 
 static Task networkTask("Network", [](void*) {
+  #if USE_BLE
+  // Coex WiFi with BT
+  if (isNetworkInterfaceStarted(NetworkMode::AP)) {
+    if (WiFi.getSleep() == WIFI_PS_MIN_MODEM) {
+      WiFi.setSleep(WIFI_PS_NONE);
+    }
+
+  } else if (isNetworkInterfaceStarted(NetworkMode::STA)) {
+    if (WiFi.getSleep() == WIFI_PS_NONE && Sensors::hasByType(Sensors::Type::BLUETOOTH, true)) {
+      WiFi.setSleep(WIFI_PS_MIN_MODEM);
+
+    } else if (WiFi.getSleep() == WIFI_PS_MIN_MODEM && !Sensors::hasByType(Sensors::Type::BLUETOOTH, true)) {
+      WiFi.setSleep(WIFI_PS_NONE);
+    }
+  }
+  #endif
+
   // Delay explicit reconnects so the HTTP handler can finish its response.
   if (reconnectRequested.exchange(false)) {
     reconnectTask.resume(5000);

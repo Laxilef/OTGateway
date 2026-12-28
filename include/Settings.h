@@ -118,6 +118,7 @@ struct OpenThermSettings {
 
 struct MqttSettings {
   bool enabled = DEFAULT_MQTT_ENABLED;
+  bool secured = DEFAULT_MQTT_SECURED;
   char server[81] = DEFAULT_MQTT_SERVER;
   unsigned short port = DEFAULT_MQTT_PORT;
   char user[33] = DEFAULT_MQTT_USER;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <NimBLEAdvertisedDevice.h>
+#include <NimBLEDevice.h>
 #include <NimBLEScan.h>
 #include <esp_log.h>
 #include <optional>
@@ -10,6 +11,46 @@
 
 class BluetoothScanCallbacks : public NimBLEScanCallbacks {
 public:
+  bool updateWhitelist() {
+    #if MYNEWT_VAL(BLE_WHITELIST)
+    // Clearing the whitelist
+    while (NimBLEDevice::getWhiteListCount() > 0) {
+      if (!NimBLEDevice::whiteListRemove(NimBLEDevice::getWhiteListAddress(0))) {
+        return false;
+      }
+    }
+
+    // Filling the whitelist
+    for (uint8_t sensorId = 0; sensorId < Sensors::getMaxSensors(); sensorId++) {
+      const auto sSettings = Sensors::getSettings(sensorId);
+      if (!sSettings) {
+        continue;
+      }
+
+      if (!sSettings->enabled || sSettings->type != Sensors::Type::BLUETOOTH || sSettings->purpose == Sensors::Purpose::NOT_CONFIGURED) {
+        continue;
+      }
+
+      const NimBLEAddress sensorAddress(sSettings->address, BLE_ADDR_PUBLIC);
+      if (sensorAddress.isNull()) {
+        continue;
+      }
+
+      if (!NimBLEDevice::whiteListAdd(sensorAddress)) {
+        return false;
+      }
+    }
+
+    return NimBLEDevice::getWhiteListCount() > 0;
+    #else
+    return false;
+    #endif
+  }
+
+  void onScanEnd(const NimBLEScanResults& results, int reason) override {
+    ESP_LOGI(L_SENSORS_BLE, "Scanning ended, reason=%d", reason);
+  }
+
   void onDiscovered(const NimBLEAdvertisedDevice* device) override {
     auto& deviceAddress = device->getAddress();
 
@@ -18,10 +59,11 @@ public:
     std::optional<Sensors::Settings> sSensor;
     for (sensorId = 0; sensorId <= Sensors::getMaxId(); sensorId++) {
       sSensor = Sensors::getSettings(sensorId);
-      if (!sSensor) {
+      if (!sSensor || !sSensor->enabled) {
         continue;
       }
-      if (!sSensor->enabled || sSensor->type != Sensors::Type::BLUETOOTH || sSensor->purpose == Sensors::Purpose::NOT_CONFIGURED) {
+
+      if (sSensor->type != Sensors::Type::BLUETOOTH || sSensor->purpose == Sensors::Purpose::NOT_CONFIGURED) {
         continue;
       }
 
@@ -56,10 +98,23 @@ public:
     }
 
     auto serviceDataCount = device->getServiceDataCount();
+    #if MYNEWT_VAL(BLE_EXT_ADV)
+    const uint8_t secondaryPhy = device->getSecondaryPhy();
     ESP_LOGD(
-      L_SENSORS_BLE, "Sensor #%hhu '%s': found %hhu service data",
-      sensorId, sSensor->name, serviceDataCount
+      L_SENSORS_BLE, "Sensor #%hhu '%s', service data: %hhu, adv: %s/0x%02hhX, PHY: %s/%s%s",
+      sensorId, sSensor->name, serviceDataCount,
+      device->isLegacyAdvertisement() ? "legacy" : "ext",
+      device->getAdvType(),
+      phyName(device->getPrimaryPhy()),
+      secondaryPhy ? phyName(secondaryPhy) : "-",
+      device->getDataStatus() ? ", incomplete" : ""
     );
+    #else
+    ESP_LOGD(
+      L_SENSORS_BLE, "Sensor #%hhu '%s', service data: %hhu, adv: legacy/0x%02hhX, PHY: 1M/-",
+      sensorId, sSensor->name, serviceDataCount, device->getAdvType()
+    );
+    #endif
 
     if (parseAtcData(device, sensorId) || parsePvvxData(device, sensorId) || parseBTHomeData(device, sensorId)) {
       // Update RSSI value for the sensor
@@ -222,6 +277,11 @@ public:
             return foundData;
           }
 
+          ESP_LOGD(
+            L_SENSORS_BLE, "Sensor #%hhu, received packet ID: %u",
+            sensorId, static_cast<uint8_t>(serviceData[serviceDataPos])
+          );
+
           serviceDataPos += 1;
           break;
 
@@ -304,11 +364,54 @@ public:
           break;
         }
 
+        // 0x10 = Power / trigger output (pvvx) (1 byte)
+        // 0x11 = Opening / reed switch input (pvvx) (1 byte)
+        // Not used
+        case 0x10:
+        case 0x11:
+          if (serviceDataPos + 1 > serviceData.size()) {
+            return foundData;
+          }
+
+          serviceDataPos += 1;
+          break;
+
+        // 0x3E = Count / reed switch counter (pvvx) (4 bytes)
+        // Not used
+        case 0x3E:
+          if (serviceDataPos + 4 > serviceData.size()) {
+            return foundData;
+          }
+
+          serviceDataPos += 4;
+          break;
+
         default:
+          ESP_LOGD(
+            L_SENSORS_BLE,
+            "Sensor #%hhu: unsupported object: 0x%02X, payload: %s",
+            sensorId, objectId,
+            NimBLEUtils::dataToHexString(
+              reinterpret_cast<const uint8_t*>(serviceData.data()),
+              serviceData.size()
+            ).c_str()
+          );
+
           return foundData;
       }
     }
 
     return foundData;
+  }
+
+private:
+  static const char* phyName(uint8_t phy) {
+    switch (phy) {
+      case BLE_HCI_LE_PHY_1M:       return "1M";
+      case BLE_HCI_LE_PHY_2M:       return "2M";
+      case BLE_HCI_LE_PHY_CODED:    return "Coded";
+      case BLE_HCI_LE_PHY_CODED_S2: return "Coded S2";
+      default:                      return "unknown";
+    }
   }
 };
