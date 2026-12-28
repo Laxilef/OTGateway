@@ -123,6 +123,7 @@ inline const char S_INPUT[]                                = "input";
 inline const char S_INTERVAL[]                             = "interval";
 inline const char S_INVERT_STATE[]                         = "invert_state";
 inline const char S_IP[]                                   = "ip";
+inline const char S_IPV6[]                                 = "ipv6";
 inline const char S_IRQ[]                                  = "irq";
 inline const char S_I_FACTOR[]                             = "i_factor";
 inline const char S_I_MULTIPLIER[]                         = "i_multiplier";

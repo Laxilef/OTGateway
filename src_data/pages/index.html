@@ -70,6 +70,10 @@
                 <th scope="row" data-i18n>network.params.ip</th>
                 <td><b id="network-ip"></b></td>
               </tr>
+              <tr id="network-ipv6-row" class="hidden">
+                <th scope="row" data-i18n>network.params.ipv6</th>
+                <td><b id="network-ipv6"></b></td>
+              </tr>
               <tr>
                 <th scope="row" data-i18n>network.params.subnet</th>
                 <td><b id="network-subnet"></b></td>
@@ -257,6 +261,10 @@
             document.getElementById("network-signal-row")?.classList.toggle("hidden", !wifiUplink);
 
             setTextValue('#network-ip', result.network.ip);
+            const ipv6 = result.network.ipv6?.join('\n') || '';
+            setTextValue('#network-ipv6', ipv6);
+            document.getElementById('network-ipv6-row').classList.toggle('hidden', !ipv6);
+
             setTextValue('#network-subnet', result.network.subnet);
             setTextValue('#network-gateway', result.network.gateway);
             setTextValue('#network-dns', result.network.dns);

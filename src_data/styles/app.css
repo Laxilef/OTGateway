@@ -97,6 +97,11 @@ pre {
 }
 
 
+#network-ipv6 {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .hidden {
   display: none !important;
 }

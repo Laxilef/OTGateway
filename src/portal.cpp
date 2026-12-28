@@ -1097,6 +1097,20 @@ static void restApi() {
     docNetwork[S_SIGNAL_QUALITY] = wifiUplink ? rssiToSignalQuality(WiFi.STA.RSSI()) : 0;
     docNetwork[S_CHANNEL] = wifiUplink ? WiFi.channel() : 0;
     docNetwork[S_IP] = isConnected ? getNetworkIp().toString() : "";
+
+    #if CONFIG_LWIP_IPV6
+    if (isConnected) {
+      auto ipv6 = docNetwork[S_IPV6].to<JsonArray>();
+      const auto addresses = getNetworkIPv6Addresses(getNetworkMode());
+      const IPAddress empty(IPv6);
+      for (const auto* address : {&addresses.uniqueLocal, &addresses.global, &addresses.linkLocal}) {
+        if (*address != empty) {
+          ipv6.add(address->toString());
+        }
+      }
+    }
+    #endif
+
     docNetwork[S_SUBNET] = isConnected ? getNetworkSubnet().toString() : "";
     docNetwork[S_GATEWAY] = isConnected ? getNetworkGateway().toString() : "";
     docNetwork[S_DNS] = isConnected ? getNetworkDns().toString() : "";

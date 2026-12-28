@@ -8,6 +8,8 @@
 #if USE_ETHERNET
   #include <ETH.h>
   #include <driver/spi_common.h>
+#endif
+#if USE_ETHERNET || CONFIG_LWIP_IPV6
   #include <esp_netif.h>
 #endif
 #include <Network.h>
@@ -36,9 +38,9 @@ static std::vector<NetworkStateCallback> stateCallbacks;
 
 // Framework callbacks only copy events. Driver and service operations stay in this worker.
 struct PendingNetworkEvent {
-  uint32_t value; // IPv4 address for STA_GOT_IP, ETH_GOT_IP and AP_STARTED.
   NetworkEvent event;
   uint16_t reason; // Wi-Fi disconnect reason.
+  esp_ip_addr_t ip;
 };
 
 static constexpr size_t NETWORK_EVENT_QUEUE_LENGTH = 32;
@@ -52,7 +54,7 @@ static std::atomic<bool> networkRecoveryRequested{false};
 static unsigned long lastConnectionAttempt = 0;
 static unsigned long connectedTime = 0;
 static unsigned long disconnectedTime = 0;
-static unsigned long lastRssiUpdate = 0;
+static unsigned long lastUplinkCheck = 0;
 static uint32_t connectedIp = 0;
 static uint8_t disconnectReason = 0;
 static bool staAssociated = false;
@@ -167,6 +169,76 @@ static NetworkInterface& getNetworkInterface() {
 IPAddress getNetworkIp() {
   return getNetworkInterface().localIP();
 }
+
+#if CONFIG_LWIP_IPV6
+NetworkIPv6Addresses getNetworkIPv6Addresses(NetworkMode mode) {
+  NetworkIPv6Addresses addresses;
+  if (mode != NetworkMode::STA && mode != NetworkMode::ETH) {
+    return addresses;
+  }
+
+  struct ReadContext {
+    const char* ifKey;
+    NetworkIPv6Addresses& addresses;
+  } context{mode == NetworkMode::STA ? "WIFI_STA_DEF" : "ETH_DEF", addresses};
+
+  // Serialize the lookup and address read with interface teardown.
+  esp_netif_tcpip_exec([](void* data) -> esp_err_t {
+    auto& context = *static_cast<ReadContext*>(data);
+    auto* netif = esp_netif_get_handle_from_ifkey(context.ifKey);
+    esp_ip6_addr_t preferred[CONFIG_LWIP_IPV6_NUM_ADDRESSES];
+    const int count = esp_netif_get_all_preferred_ip6(netif, preferred);
+
+    // Keep the first preferred address of each type when several prefixes are advertised.
+    for (int i = count - 1; i >= 0; --i) {
+      const auto& address = preferred[i];
+      const IPAddress ip(IPv6, reinterpret_cast<const uint8_t*>(address.addr), address.zone);
+      switch (esp_netif_ip6_get_addr_type(&address)) {
+        case ESP_IP6_ADDR_IS_UNIQUE_LOCAL:
+          context.addresses.uniqueLocal = ip;
+          break;
+        case ESP_IP6_ADDR_IS_GLOBAL:
+          context.addresses.global = ip;
+          break;
+        case ESP_IP6_ADDR_IS_LINK_LOCAL:
+          context.addresses.linkLocal = ip;
+          break;
+        default:
+          break;
+      }
+    }
+    return ESP_OK;
+  }, &context);
+
+  return addresses;
+}
+
+static bool hasUplinkIPv6(NetworkMode mode) {
+  const auto addresses = getNetworkIPv6Addresses(mode);
+  const IPAddress empty(IPv6);
+  return addresses.uniqueLocal != empty || addresses.global != empty;
+}
+
+IPAddress getNetworkIPv6(esp_ip6_addr_type_t type) {
+  const auto addresses = getNetworkIPv6Addresses(getNetworkMode());
+  const IPAddress empty(IPv6);
+  switch (type) {
+    case ESP_IP6_ADDR_IS_UNKNOWN:
+      if (addresses.uniqueLocal != empty) {
+        return addresses.uniqueLocal;
+      }
+      return addresses.global != empty ? addresses.global : addresses.linkLocal;
+    case ESP_IP6_ADDR_IS_UNIQUE_LOCAL:
+      return addresses.uniqueLocal;
+    case ESP_IP6_ADDR_IS_GLOBAL:
+      return addresses.global;
+    case ESP_IP6_ADDR_IS_LINK_LOCAL:
+      return addresses.linkLocal;
+    default:
+      return empty;
+  }
+}
+#endif
 
 IPAddress getNetworkSubnet() {
   return getNetworkInterface().subnetMask();
@@ -283,6 +355,8 @@ static void setNetworkState(NetworkMode mode, NetworkState next) {
 
     if (next == NetworkState::NETWORK_CONNECTED) {
       connectedTime = millis();
+      lastUplinkCheck = connectedTime;
+      vars.network.rssi = mode == NetworkMode::STA ? WiFi.STA.RSSI() : 0;
     }
   }
 
@@ -303,14 +377,24 @@ static void setNetworkState(NetworkMode mode, NetworkState next) {
 }
 
 // Framework events
-static void queueNetworkEvent(NetworkEvent event, uint32_t value = 0, uint16_t reason = 0) {
-  const PendingNetworkEvent pending{value, event, reason};
-
+static void queueNetworkEvent(const PendingNetworkEvent& pending) {
   // Never wait here: this worker can be waiting for the framework inside STA/AP.begin().
   if (xQueueSend(networkEventQueue, &pending, 0) != pdTRUE) {
     networkEventsOverflowed.store(true);
   }
 }
+
+static void queueNetworkEvent(NetworkEvent event, const esp_ip4_addr_t& ipv4 = {}, uint16_t reason = 0) {
+  const esp_ip_addr_t ip{.u_addr = {.ip4 = ipv4}, .type = ESP_IPADDR_TYPE_V4};
+  queueNetworkEvent({event, reason, ip});
+}
+
+#if CONFIG_LWIP_IPV6
+static void queueNetworkEvent(NetworkEvent event, const esp_ip6_addr_t& ipv6) {
+  const esp_ip_addr_t ip{.u_addr = {.ip6 = ipv6}, .type = ESP_IPADDR_TYPE_V6};
+  queueNetworkEvent({event, 0, ip});
+}
+#endif
 
 static void handleNetworkEvent(arduino_event_id_t event, arduino_event_info_t info) {
   // This callback runs in the Arduino event task; only copy the event data here.
@@ -326,21 +410,23 @@ static void handleNetworkEvent(arduino_event_id_t event, arduino_event_info_t in
       queueNetworkEvent(NetworkEvent::STA_CONNECTED);
       break;
     case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
-      queueNetworkEvent(NetworkEvent::STA_DISCONNECTED, 0, info.wifi_sta_disconnected.reason);
+      queueNetworkEvent(NetworkEvent::STA_DISCONNECTED, {}, info.wifi_sta_disconnected.reason);
       break;
     case ARDUINO_EVENT_WIFI_STA_GOT_IP:
-      queueNetworkEvent(NetworkEvent::STA_GOT_IP, info.got_ip.ip_info.ip.addr);
+      queueNetworkEvent(NetworkEvent::STA_GOT_IP, info.got_ip.ip_info.ip);
       break;
     case ARDUINO_EVENT_WIFI_STA_LOST_IP:
       queueNetworkEvent(NetworkEvent::STA_LOST_IP);
       break;
+    #if CONFIG_LWIP_IPV6
     case ARDUINO_EVENT_WIFI_STA_GOT_IP6:
-      queueNetworkEvent(NetworkEvent::STA_GOT_IP6);
+      queueNetworkEvent(NetworkEvent::STA_GOT_IP6, info.got_ip6.ip6_info.ip);
       break;
+    #endif
 
     // Access point
     case ARDUINO_EVENT_WIFI_AP_START:
-      queueNetworkEvent(NetworkEvent::AP_STARTED, static_cast<uint32_t>(WiFi.AP.localIP()));
+      queueNetworkEvent(NetworkEvent::AP_STARTED, esp_ip4_addr_t{WiFi.AP.localIP()});
       break;
     case ARDUINO_EVENT_WIFI_AP_STOP:
       queueNetworkEvent(NetworkEvent::AP_STOPPED);
@@ -349,14 +435,16 @@ static void handleNetworkEvent(arduino_event_id_t event, arduino_event_info_t in
       queueNetworkEvent(NetworkEvent::AP_CLIENT_CONNECTED);
       break;
     case ARDUINO_EVENT_WIFI_AP_STADISCONNECTED:
-      queueNetworkEvent(NetworkEvent::AP_CLIENT_DISCONNECTED, 0, info.wifi_ap_stadisconnected.reason);
+      queueNetworkEvent(NetworkEvent::AP_CLIENT_DISCONNECTED, {}, info.wifi_ap_stadisconnected.reason);
       break;
     case ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED:
       queueNetworkEvent(NetworkEvent::AP_CLIENT_GOT_IP);
       break;
+    #if CONFIG_LWIP_IPV6
     case ARDUINO_EVENT_WIFI_AP_GOT_IP6:
       queueNetworkEvent(NetworkEvent::AP_GOT_IP6);
       break;
+    #endif
 
     #if USE_ETHERNET
     case ARDUINO_EVENT_ETH_START:
@@ -372,14 +460,16 @@ static void handleNetworkEvent(arduino_event_id_t event, arduino_event_info_t in
       queueNetworkEvent(NetworkEvent::ETH_DISCONNECTED);
       break;
     case ARDUINO_EVENT_ETH_GOT_IP:
-      queueNetworkEvent(NetworkEvent::ETH_GOT_IP, info.got_ip.ip_info.ip.addr);
+      queueNetworkEvent(NetworkEvent::ETH_GOT_IP, info.got_ip.ip_info.ip);
       break;
     case ARDUINO_EVENT_ETH_LOST_IP:
       queueNetworkEvent(NetworkEvent::ETH_LOST_IP);
       break;
+    #if CONFIG_LWIP_IPV6
     case ARDUINO_EVENT_ETH_GOT_IP6:
-      queueNetworkEvent(NetworkEvent::ETH_GOT_IP6);
+      queueNetworkEvent(NetworkEvent::ETH_GOT_IP6, info.got_ip6.ip6_info.ip);
       break;
+    #endif
     #endif
 
     default:
@@ -530,6 +620,9 @@ static bool startNetworkConnection() {
   }
 
   configureWifiRadio();
+  #if CONFIG_LWIP_IPV6
+  WiFi.STA.enableIPv6();
+  #endif
   WiFi.STA.setAutoReconnect(false);
   WiFi.STA.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
   WiFi.STA.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
@@ -623,6 +716,10 @@ static bool startEthernet() {
       return false;
     }
   }
+
+  #if CONFIG_LWIP_IPV6
+  ETH.enableIPv6();
+  #endif
 
   bool initialized = false;
   const auto type = networkSettings.ethernet.type;
@@ -872,26 +969,24 @@ static void processNetworkEvent(const PendingNetworkEvent& pending) {
       staAssociated = true;
       break;
 
-    case NetworkEvent::STA_GOT_IP:
-      if (!shouldEnableWifiRadio() || !pending.value) {
+    case NetworkEvent::STA_GOT_IP: {
+      const auto ipv4 = pending.ip.u_addr.ip4.addr;
+      if (!shouldEnableWifiRadio() || !ipv4) {
         return;
       }
 
       // GOT_IP confirms both DHCP and configured static IPv4 after association.
       // IP changes invalidate the previous client session, including A -> B -> A.
-      if (getNetworkState(NetworkMode::STA) == NetworkState::NETWORK_CONNECTED && connectedIp != pending.value) {
+      if (connectedIp && connectedIp != ipv4) {
         disconnectReason = 0;
         setNetworkState(NetworkMode::STA, NetworkState::NETWORK_DISCONNECTED);
       }
 
       staAssociated = true;
-      connectedIp = pending.value;
-      if (getNetworkState(NetworkMode::STA) != NetworkState::NETWORK_CONNECTED) {
-        vars.network.rssi = WiFi.STA.RSSI();
-        lastRssiUpdate = millis();
-        setNetworkState(NetworkMode::STA, NetworkState::NETWORK_CONNECTED);
-      }
+      connectedIp = ipv4;
+      setNetworkState(NetworkMode::STA, NetworkState::NETWORK_CONNECTED);
       break;
+    }
 
     case NetworkEvent::STA_DISCONNECTED:
       staAssociated = false;
@@ -902,8 +997,30 @@ static void processNetworkEvent(const PendingNetworkEvent& pending) {
     case NetworkEvent::STA_LOST_IP:
       // Keep association so the DHCP recovery timeout remains active.
       disconnectReason = 0;
+      #if CONFIG_LWIP_IPV6
+      if (shouldEnableWifiRadio() && staAssociated && hasUplinkIPv6(NetworkMode::STA)) {
+        connectedIp = 0;
+        break;
+      }
+      #endif
       setNetworkState(NetworkMode::STA, NetworkState::NETWORK_DISCONNECTED);
       break;
+
+    #if CONFIG_LWIP_IPV6
+    case NetworkEvent::STA_GOT_IP6:
+    #if USE_ETHERNET
+    case NetworkEvent::ETH_GOT_IP6:
+    #endif
+    {
+      const auto mode = pending.event == NetworkEvent::STA_GOT_IP6 ? NetworkMode::STA : NetworkMode::ETH;
+      const auto type = esp_netif_ip6_get_addr_type(&pending.ip.u_addr.ip6);
+      if (mode == networkSettings.type && (type == ESP_IP6_ADDR_IS_UNIQUE_LOCAL || type == ESP_IP6_ADDR_IS_GLOBAL)
+          && hasUplinkIPv6(mode)) {
+        setNetworkState(mode, NetworkState::NETWORK_CONNECTED);
+      }
+      break;
+    }
+    #endif
 
     #if USE_ETHERNET
     case NetworkEvent::ETH_STARTED:
@@ -937,28 +1054,34 @@ static void processNetworkEvent(const PendingNetworkEvent& pending) {
       }
       break;
 
-    case NetworkEvent::ETH_GOT_IP:
+    case NetworkEvent::ETH_GOT_IP: {
       if (!ethStarted.load() || networkSettings.type != NetworkMode::ETH) {
         return;
       }
 
-      if (!pending.value || !ETH.connected() || !ETH.hasIP()) {
+      const auto ipv4 = pending.ip.u_addr.ip4.addr;
+      if (!ipv4 || !ETH.connected() || !ETH.hasIP()) {
         return;
       }
 
-      if (getNetworkState(NetworkMode::ETH) == NetworkState::NETWORK_CONNECTED && connectedIp != pending.value) {
+      if (connectedIp && connectedIp != ipv4) {
         setNetworkState(NetworkMode::ETH, NetworkState::NETWORK_DISCONNECTED);
       }
 
-      connectedIp = pending.value;
-      if (getNetworkState(NetworkMode::ETH) != NetworkState::NETWORK_CONNECTED) {
-        vars.network.rssi = 0;
-        setNetworkState(NetworkMode::ETH, NetworkState::NETWORK_CONNECTED);
-      }
+      connectedIp = ipv4;
+      setNetworkState(NetworkMode::ETH, NetworkState::NETWORK_CONNECTED);
       break;
+    }
 
-    case NetworkEvent::ETH_DISCONNECTED:
     case NetworkEvent::ETH_LOST_IP:
+      #if CONFIG_LWIP_IPV6
+      if (ethStarted.load() && networkSettings.type == NetworkMode::ETH && hasUplinkIPv6(NetworkMode::ETH)) {
+        connectedIp = 0;
+        break;
+      }
+      #endif
+      [[fallthrough]];
+    case NetworkEvent::ETH_DISCONNECTED:
       setNetworkState(
         NetworkMode::ETH,
         ethStarted.load() ? NetworkState::NETWORK_DISCONNECTED : NetworkState::NETWORK_DISABLED
@@ -977,7 +1100,7 @@ static void processNetworkEvent(const PendingNetworkEvent& pending) {
         break;
       }
 
-      apIp = pending.value;
+      apIp = pending.ip.u_addr.ip4.addr;
       apClients = 0;
       setNetworkState(NetworkMode::AP, NetworkState::AP_STARTED);
       break;
@@ -1078,10 +1201,21 @@ static void processNetworkEvents() {
 }
 
 // Connection services
-static void updateRssi() {
-  if (getNetworkMode() == NetworkMode::STA && millis() - lastRssiUpdate >= 1000) {
+static void updateUplink() {
+  if (!isNetworkConnected() || millis() - lastUplinkCheck < 1000) {
+    return;
+  }
+  lastUplinkCheck = millis();
+  const auto mode = getNetworkMode();
+  #if CONFIG_LWIP_IPV6
+  // ESP-IDF has no LOST_IP6 event when an advertised prefix expires.
+  if (!connectedIp && !hasUplinkIPv6(mode)) {
+    setNetworkState(mode, NetworkState::NETWORK_DISCONNECTED);
+    return;
+  }
+  #endif
+  if (mode == NetworkMode::STA) {
     vars.network.rssi = WiFi.STA.RSSI();
-    lastRssiUpdate = millis();
   }
 }
 
@@ -1100,11 +1234,17 @@ static void logNetworkState(NetworkMode mode, NetworkState previous, NetworkStat
   }
 
   if (state == NetworkState::NETWORK_CONNECTED) {
+    IPAddress address(connectedIp);
+    #if CONFIG_LWIP_IPV6
+    if (!connectedIp) {
+      address = getNetworkIPv6();
+    }
+    #endif
     ESP_LOGI(
       L_NETWORK,
       "Connected, downtime: %lu s., IP: %s, RSSI: %hhd",
       (millis() - disconnectedTime) / 1000,
-      IPAddress(connectedIp).toString().c_str(),
+      address.toString().c_str(),
       vars.network.rssi
     );
 
@@ -1165,7 +1305,7 @@ static Task networkTask("Network", [](void*) {
     return;
   }
 
-  updateRssi();
+  updateUplink();
   updateNetworkServices();
 
   // Continue processing events and services during the reconnect delay.

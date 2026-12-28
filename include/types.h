@@ -2,6 +2,9 @@
 
 #include <stdint.h>
 #include <functional>
+#if defined(ESP_PLATFORM)
+  #include <sdkconfig.h>
+#endif
 
 enum class UnitSystem : uint8_t {
   METRIC    = 0,
@@ -97,20 +100,26 @@ enum class NetworkEvent : uint8_t {
   STA_DISCONNECTED,
   STA_GOT_IP,
   STA_LOST_IP,
+  #if CONFIG_LWIP_IPV6
   STA_GOT_IP6,
+  #endif
   ETH_STARTED,
   ETH_STOPPED,
   ETH_CONNECTED,
   ETH_DISCONNECTED,
   ETH_GOT_IP,
   ETH_LOST_IP,
+  #if CONFIG_LWIP_IPV6
   ETH_GOT_IP6,
+  #endif
   AP_STARTED,
   AP_STOPPED,
   AP_CLIENT_CONNECTED,
   AP_CLIENT_DISCONNECTED,
   AP_CLIENT_GOT_IP,
+  #if CONFIG_LWIP_IPV6
   AP_GOT_IP6,
+  #endif
   PORTAL_STARTED,
   PORTAL_STOPPED,
   MDNS_STARTED,

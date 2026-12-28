@@ -5,6 +5,9 @@
 #include <MycilaHADiscovery.h>
 #include <MycilaTaskManager.h>
 #include <esp_log.h>
+#if CONFIG_LWIP_IPV6
+  #include <esp_netif_ip_addr.h>
+#endif
 #include <atomic>
 #include <functional>
 #include <initializer_list>
@@ -151,6 +154,15 @@ NetworkState getNetworkState(NetworkMode mode = NetworkMode::STA);
 NetworkMode getNetworkMode();
 const char* getNetworkConnectionType();
 IPAddress getNetworkIp();
+#if CONFIG_LWIP_IPV6
+struct NetworkIPv6Addresses {
+  IPAddress uniqueLocal{IPv6};
+  IPAddress global{IPv6};
+  IPAddress linkLocal{IPv6};
+};
+NetworkIPv6Addresses getNetworkIPv6Addresses(NetworkMode mode);
+IPAddress getNetworkIPv6(esp_ip6_addr_type_t type = ESP_IP6_ADDR_IS_UNKNOWN);
+#endif
 IPAddress getNetworkSubnet();
 IPAddress getNetworkGateway();
 IPAddress getNetworkDns();
