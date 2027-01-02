@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -53,8 +54,16 @@ def package_release(artifacts, environments, titles):
       "env": environment,
       "archive": archive.name,
       "files": [
-        {"address": "0x0", "name": firmware.name},
-        {"address": "0x370000", "name": filesystem.name},
+        {
+          "address": "0x0",
+          "name": firmware.name,
+          "hash": hashlib.sha256(firmware.read_bytes()).hexdigest(),
+        },
+        {
+          "address": "0x370000",
+          "name": filesystem.name,
+          "hash": hashlib.sha256(filesystem.read_bytes()).hexdigest(),
+        },
       ],
     })
 
